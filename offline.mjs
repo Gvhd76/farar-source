@@ -10,6 +10,7 @@ const style = read('style.css')
   .replaceAll('url(title.woff2)', 'url(' + url('title.woff2', 'font/woff2') + ')')
 // A single classic script also runs in browsers that restrict module loads on local files.
 const script = transformSync(read('app.js'), { format: 'iife', target: 'es2020', minify: true }).code
+  .replaceAll('./sunrise.jpg', url('sunrise.jpg', 'image/jpeg'))
 const html = read('index.html')
   .replace(/<div id="launchHint"[^>]*>[\s\S]*?<\/div>/, `<div id="launchHint" role="status">
     <strong>فایل رو با Chrome باز کن</strong>
@@ -28,7 +29,12 @@ const html = read('index.html')
   )
   .replace(
     '<script src="app.js" type="module"></script>',
-    () => '<script>' + script.replace(/<\/script/gi, '<\\/script') + '</script>',
+    () =>
+      '<script>window.__fararSamples="' +
+      url('samples.bin', 'application/octet-stream').split(',')[1] +
+      '"</script><script>' +
+      script.replace(/<\/script/gi, '<\\/script') +
+      '</script>',
   )
   .replace('</html>', () => '<!-- ' + read('licenses.txt').replaceAll('--', '—') + ' --></html>')
 writeFileSync('Farar.html', html)
