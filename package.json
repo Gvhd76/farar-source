@@ -1,11 +1,11 @@
 {
   "name": "farar",
-  "version": "1.19.0",
+  "version": "1.19.2",
   "description": "فرار از واقعیت",
   "main": "server.js",
   "scripts": {
     "test": "node test.mjs",
-    "build": "esbuild src/main.js --loader:.jpg=dataurl --bundle --minify --format=esm --outfile=public/app.js",
+    "build": "node tools/build-samples.mjs && esbuild src/main.js --loader:.jpg=file --asset-names=[name] --bundle --minify --format=esm --charset=utf8 --outfile=public/app.js",
     "start": "node server.js",
     "smoke": "node smoke.mjs",
     "offline": "npm run build && node offline.mjs",
@@ -47,7 +47,8 @@
     "city118": "node city118.mjs",
     "bench": "node bench118.mjs",
     "portrait": "node portrait119.mjs",
-    "neighborhood": "node scenes119.mjs"
+    "neighborhood": "node scenes119.mjs",
+    "samples": "node tools/build-samples.mjs"
   },
   "type": "module",
   "dependencies": {

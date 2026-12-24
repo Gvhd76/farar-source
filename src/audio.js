@@ -1,8 +1,8 @@
-import { bank } from './samples'
 import { state } from './shared'
 let ctx,
   bus,
   beat = 0,
+  loading = false,
   channels = {}
 const decoded = {}
 export function unlock() {
@@ -21,30 +21,6 @@ export function unlock() {
     limit.attack.value = 0.003
     limit.release.value = 0.14
     bus.connect(limit).connect(ctx.destination)
-    // Decode once, without fetching or relying on a mobile codec.
-    for (const [name, b64] of Object.entries(bank)) {
-      const raw = atob(b64),
-        buffer = ctx.createBuffer(1, raw.length / 2, 24000),
-        data = buffer.getChannelData(0)
-      for (let i = 0; i < data.length; i++) {
-        const v = raw.charCodeAt(2 * i) + 256 * raw.charCodeAt(2 * i + 1)
-        data[i] = (v < 32768 ? v : v - 65536) / 32768
-      }
-      decoded[name] = buffer
-    }
-    for (const name of ['motor', 'idle', 'road', 'brakes', 'skid']) {
-      const source = ctx.createBufferSource(),
-        gain = ctx.createGain(),
-        filter = ctx.createBiquadFilter()
-      source.buffer = decoded[name]
-      source.loop = true
-      filter.type = 'lowpass'
-      filter.frequency.value = 9600
-      gain.gain.value = 0
-      source.connect(filter).connect(gain).connect(bus)
-      source.start()
-      channels[name] = { source, gain, filter }
-    }
     const siren = ctx.createOscillator(),
       gain = ctx.createGain()
     gain.gain.value = 0
@@ -63,6 +39,47 @@ export function unlock() {
     }, 285)
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+  if (channels.motor || loading) return
+  // The recorded sounds are fetched once, as raw PCM, so no mobile codec is needed.
+  loading = true
+  const inline = window.__fararSamples
+  const source = inline
+    ? Promise.resolve(
+        Uint8Array.from(atob(inline), (c) => c.charCodeAt(0)).buffer,
+      )
+    : fetch('./samples.bin').then((r) => {
+        if (!r.ok) throw new Error('samples')
+        return r.arrayBuffer()
+      })
+  source
+    .then((buf) => {
+      const head = new DataView(buf).getUint32(0, true)
+      const base = (4 + head + 3) & ~3
+      const index = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, head)))
+      for (const [name, [offset, length]] of Object.entries(index)) {
+        const buffer = ctx.createBuffer(1, length / 2, 24000),
+          data = buffer.getChannelData(0),
+          pcm = new Int16Array(buf, base + offset, length / 2)
+        for (let i = 0; i < data.length; i++) data[i] = pcm[i] / 32768
+        decoded[name] = buffer
+      }
+      for (const name of ['motor', 'idle', 'road', 'brakes', 'skid']) {
+        const source = ctx.createBufferSource(),
+          gain = ctx.createGain(),
+          filter = ctx.createBiquadFilter()
+        source.buffer = decoded[name]
+        source.loop = true
+        filter.type = 'lowpass'
+        filter.frequency.value = 9600
+        gain.gain.value = 0
+        source.connect(filter).connect(gain).connect(bus)
+        source.start()
+        channels[name] = { source, gain, filter }
+      }
+    })
+    .catch(() => {
+      loading = false
+    })
 }
 export function tone(freq = 470, duration = 0.095, vol = 0.16, type = 'sine', end = freq) {
   if (!ctx || !state.sound) return
@@ -97,6 +114,7 @@ export function drive(
     live = state.sound && speed !== null,
     v = Math.abs(speed || 0)
   function mix(name, volume, rate, cutoff = 9300) {
+    if (!channels[name]) return
     const { gain, source, filter } = channels[name]
     gain.gain.setTargetAtTime(live ? volume : 0, now, volume ? 0.055 : 0.085)
     if (!live) return
@@ -130,6 +148,7 @@ export function drive(
     sliding ? 6650 : 1520,
   )
   const siren = channels.siren
+  if (!siren) return
   siren.gain.gain.setTargetAtTime(state.sound ? 0.084 * unit((84 - policeDistance) / 63) : 0, now, 0.133)
   siren.source.frequency.setTargetAtTime(740 + 248 * Math.sin(now * 3.1), now, 0.041)
 }
@@ -161,6 +180,7 @@ export function gunSound(id, volume = 1) {
   const shot = ctx.createBufferSource(),
     amp = ctx.createGain()
   shot.buffer = decoded[['pistol', 'rifle', 'shotgun'][id]]
+  if (!shot.buffer) return
   shot.playbackRate.value = pitch * (0.965 + Math.random() * 0.071)
   amp.gain.value = volume * [1.11, 0.94, 0.98][id]
   shot.connect(amp).connect(bus)
