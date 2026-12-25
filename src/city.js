@@ -638,11 +638,11 @@ export function buildCity(scene, plaza = false) {
             rect(cx, cz + s * 15, 25, 1.4, 0.85)
             b.box(0x9c5e33, cx, 0.63, cz + s * 11, 4, 0.21, 0.87)
             for (let j of [-1, 1]) b.box(ink, cx + j * 1.4, 0.29, cz + s * 11, 0.112, 0.6, 0.62)
-            b.part('round', frame, cx, 0.43, cz, 10, 0.79, 10)
-            b.part('round', 0x31c7cc, cx, 0.85, cz, 9, 0.12, 9)
-            b.part('taper', 0x8be4dd, cx, 2.08, cz, 1.9, 2.5, 1.9)
-            rect(cx, cz, 8.7, 8.7, 1)
           }
+          b.part('round', frame, cx, 0.43, cz, 10, 0.79, 10)
+          b.part('round', 0x31c7cc, cx, 0.85, cz, 9, 0.12, 9)
+          b.part('taper', 0x8be4dd, cx, 2.08, cz, 1.9, 2.5, 1.9)
+          rect(cx, cz, 8.7, 8.7, 1)
         } else if (gas) {
           b.box(frame, cx, 5.38, cz, 28, 0.77, 24)
           b.box(0xc1352f, cx, 5.52, cz, 28.16, 0.44, 24.16)
