@@ -1,0 +1,29 @@
+name: Assemble branch sources
+
+on:
+  push:
+    branches: [feat/car-hits-and-house]
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    if: contains(github.event.head_commit.message, '[assemble]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/car-hits-and-house
+          fetch-depth: 0
+      - name: Join chunks and commit
+        run: |
+          set -e
+          cat .assemble/game.* > src/game.js
+          cat .assemble/test.* > test.mjs
+          git rm -r -q .assemble .github/workflows/assemble.yml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/game.js test.mjs
+          git commit -m 'Apply full game and test sources [auto]'
+          git push origin HEAD:refs/heads/feat/car-hits-and-house
