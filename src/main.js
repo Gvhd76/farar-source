@@ -285,10 +285,23 @@ async function play(event = false) {
     if (event) game.act('cup')
   } catch (err) {
     console.error(err)
+    let webgl = /webgl|context/i.test(String(err?.message || ''))
+    if (!webgl) {
+      try {
+        const probe = document.createElement('canvas')
+        webgl = !(probe.getContext('webgl2') || probe.getContext('webgl'))
+      } catch {
+        webgl = true
+      }
+    }
     modal(
       'err',
       'خطا در اجرای بازی',
-      '<p>بارگذاری شهر کامل نشد. از مرورگری با پشتیبانی WebGL ۲ استفاده کن و دوباره تلاش کن.</p>' +
+      '<p>' +
+        (webgl
+          ? 'راه‌اندازی نمای سه‌بعدی (WebGL) ممکن نشد. Chrome را به‌روز کن یا سخت‌افزار گرافیکی را فعال کن و دوباره تلاش کن.'
+          : 'بارگذاری شهر کامل نشد. اینترنت و فضای ذخیره‌سازی مرورگر را بررسی کن و دوباره تلاش کن.') +
+        '</p>' +
         btn('reload', 'بارگذاری دوباره', 'RotateCcw'),
     )
   }

@@ -5,6 +5,17 @@ const hosted = ['gvhd76.github.io', 'farar-city.foggybush33.chatgpt.site'].inclu
   globalThis.location?.hostname,
 )
 export const endpoint = hosted ? 'https://farar-city-rooms.foggybush33.chatgpt.site/v1/room' : '/v1/room'
+// Diagnostics never include the room code, room hash, token or message text.
+function diagnose(op, status, error) {
+  try {
+    console.warn('[Farar room]', {
+      op,
+      host: globalThis.location?.hostname || '',
+      status: status || 0,
+      error: String(error || 'network').slice(0, 40),
+    })
+  } catch {}
+}
 // Some embedded Android browsers expose Web Crypto without randomUUID or AbortSignal.timeout.
 const unique = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, '0')).join('')
@@ -95,6 +106,13 @@ export class Crew {
     this.state = 'joining'
     this.active = true
     await this.poll(create ? 'create' : 'join')
+    // A join is only successful after the server confirmed this player.
+    if (this.state !== 'ready' || !this.me) {
+      this.active = false
+      this.code = ''
+      this.group.clear()
+      throw Error('server')
+    }
   }
   async request(op, extra = {}) {
     const data = {
@@ -125,16 +143,27 @@ export class Crew {
         if (!res.ok || !json || json.error) {
           const error = Error(json?.error || (res.status === 403 ? 'origin' : 'server'))
           error.permanent = res.status >= 400 && res.status < 500 && ![408, 429].includes(res.status)
+          error.status = res.status
           throw error
         }
         if (joining && !json.me) throw Error('server')
         return json
       } catch (e) {
-        if (e.permanent) throw e
-        if (!joining || i >= 2 || !this.active || data.token !== this.token)
-          throw Error(
-            controller.signal.aborted ? 'timeout' : e.message === 'server' ? 'server' : 'network',
-          )
+        const reason = controller.signal.aborted ? 'timeout' : e.message || 'network'
+        if (e.permanent) {
+          diagnose(op, e.status, reason)
+          throw e
+        }
+        if (!joining || i >= 2 || !this.active || data.token !== this.token) {
+          const code = controller.signal.aborted
+            ? 'timeout'
+            : e.message === 'server'
+              ? 'server'
+              : 'network'
+          diagnose(op, e.status, code === 'network' ? reason : code)
+          throw Error(code)
+        }
+        diagnose(op, e.status, reason)
         this.onRetry?.(i + 2)
         await new Promise((resolve) => setTimeout(resolve, 420 * (i + 1)))
       } finally {

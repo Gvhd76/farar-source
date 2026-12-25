@@ -5,16 +5,33 @@ const title = (pid, who) => names[who] + ' · ' + pid.slice(0, 4).toUpperCase()
 
 const problem = {
   server: 'سرویس اتاق پاسخ درست نداد. دوباره تلاش کن.',
-  origin: 'این مرورگر دسترسی به اتاق رو محدود کرده. لینک رو در Chrome باز کن.',
-  timeout: 'پاسخ سرویس اتاق طول کشید. دوباره تلاش کن.',
-  network: 'مرورگر به سرویس اتاق دسترسی نداره. لینک رو در Chrome یا از مسیر مستقیم باز کن.',
-  pose: 'موقعیت بازیکن معتبر نیست. به شهر برگرد و دوباره امتحان کن.',
-  full: 'اتاق پر شده. حداکثر ۶ نفر می‌تونن وارد بشن.',
-  gone: 'اتاق پیدا نشد یا بسته شده. کد رو از دوستت بگیر.',
-
-  code: 'کد ۱۶ کاراکتری یا لینک دعوت رو وارد کن.',
-  exists: 'کد تکراریه، دوباره اتاق بساز.',
+  origin: 'این مرورگر دسترسی به اتاق را محدود کرده. لینک را در Chrome باز کن.',
+  timeout: 'پاسخ سرویس اتاق طول کشید. اینترنت را بررسی کن و دوباره تلاش کن.',
+  network:
+    'ارتباط با سرویس اتاق برقرار نشد. اینترنت را بررسی کن؛ اگر لینک را در پیام‌رسان باز کردی، آن را در Chrome باز کن.',
+  pose: 'ورود با اطلاعات فعلی ممکن نشد. صفحه را تازه کن و دوباره تلاش کن.',
+  full: 'ظرفیت اتاق پر است. حداکثر ۶ نفر می‌توانند وارد شوند؛ یا دوستت اتاق تازه بسازد یا کمی بعد دوباره تلاش کن.',
+  gone: 'این اتاق پیدا نشد یا منقضی شده است. کد را بررسی کن یا از دوستت کد تازه بگیر.',
+  expired: 'مدت این دعوت تمام شده است. از دوستت بخواه اتاق تازه بسازد و کد تازه بدهد.',
+  invalid: 'کد اتاق معتبر نیست. کد ۱۶ کاراکتری یا لینک دعوت را درست وارد کن.',
+  code: 'کد اتاق معتبر نیست. کد ۱۶ کاراکتری یا لینک دعوت را درست وارد کن.',
+  rallyCode:
+    'این کد ۶ کاراکتری مربوط به مسابقه است. برای اتاق دوستان کد ۱۶ کاراکتری یا لینک دعوت را وارد کن.',
+  exists: 'این اتاق از قبل ساخته شده. دوباره اتاق بساز.',
+  data: 'درخواست ورود معتبر نبود. صفحه را تازه کن و دوباره تلاش کن.',
+  size: 'درخواست ورود بیش از حد بزرگ بود. صفحه را تازه کن و دوباره تلاش کن.',
+  message: 'پیام ارسالی معتبر نبود. دوباره تلاش کن.',
+  update: 'نسخهٔ بازی با سرویس اتاق سازگار نیست. صفحه را تازه کن.',
+  webgl:
+    'بازی سه‌بعدی روی این مرورگر راه‌اندازی نشد (WebGL). Chrome را به‌روز کن یا سخت‌افزار گرافیکی را فعال کن.',
 }
+const rallyLike = (raw) =>
+  /^[A-HJ-NP-Z2-9]{6}$/.test(
+    String(raw)
+      .replace(/[۰-۹٠-٩]/g, (d) => String(d.charCodeAt(0) & 15))
+      .replace(/[\s-]/g, '')
+      .toUpperCase(),
+  )
 export function friends({ modal, btn, play, close, enterLandscape }) {
   const home = $('#home'),
     hud = $('#hud'),
@@ -67,9 +84,10 @@ export function friends({ modal, btn, play, close, enterLandscape }) {
   }
   async function connect(create) {
     if (busy || crew.active) return
-    const code = create ? newCode() : parseCode($('#room').value)
+    const raw = $('#room').value
+    const code = create ? newCode() : parseCode(raw)
     if (!code) {
-      $('#crewNotice').textContent = problem.code
+      $('#crewNotice').textContent = !create && rallyLike(raw) ? problem.rallyCode : problem.code
       return
     }
     busy = true
@@ -95,7 +113,7 @@ export function friends({ modal, btn, play, close, enterLandscape }) {
         S.colors[S.vehicle],
         0,
       ])
-      if (!crew.active) return
+      if (!crew.active || crew.state !== 'ready') throw Error('network')
       connected = true
       try {
         if (location.hash.startsWith('#room='))
@@ -113,11 +131,20 @@ export function friends({ modal, btn, play, close, enterLandscape }) {
     } catch (e) {
       if (connected && crew.active) crew.leave()
       msg.textContent = connected
-        ? 'شهر بارگذاری نشد. بازی رو در Chrome باز کن.'
-        : problem[e.message] || 'این مرورگر امکان ورود امن رو نداره. لینک رو در Chrome باز کن.'
+        ? problem.webgl
+        : problem[e.message] ||
+          'ورود امن انجام نشد. اینترنت را بررسی کن یا لینک را در Chrome باز کن.'
+      console.warn('[Farar room]', {
+        action: create ? 'create' : 'join',
+        host: location.hostname,
+        error: String(e?.message || 'unknown').slice(0, 40),
+        connected,
+      })
       if (
         !connected &&
-        !['full', 'gone', 'exists', 'code', 'pose'].includes(e.message) &&
+        !['full', 'gone', 'expired', 'exists', 'code', 'invalid', 'pose', 'webgl'].includes(
+          e.message,
+        ) &&
         location.hostname !== 'farar-city-rooms.foggybush33.chatgpt.site' &&
         location.protocol === 'https:'
       ) {

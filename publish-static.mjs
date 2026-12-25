@@ -10,16 +10,17 @@ assert.match(origin.pathname, /^\/(?:[A-Za-z0-9._-]+\/)*$/)
 assert.equal(out.split('/').pop(), 'dist')
 mkdirSync(out, { recursive: true })
 cpSync('public', out, { recursive: true })
+for (const name of ['app.js', 'errors.js', 'sw.js', 'samples.bin', 'sunrise.jpg'])
+  assert(readFileSync(join(out, name)).length, name + ' must be built before publishing')
 const file = join(out, 'index.html')
-const index = readFileSync(file, 'utf8').replace(
-  '</title>',
-  `</title>
-<link rel="canonical" href="${origin.href}">
-<meta name="description" content="در میدان آفتاب برای دو تا چهار نفر اتاق خصوصی بساز، با دوستات مسابقه بده و با امتیاز مسابقه رنگ ماشینت رو عوض کن. بازی سه‌بعدی فارسی برای موبایل.">
-<meta property="og:title" content="فرار از واقعیت">
-<meta property="og:type" content="website">
-<meta property="og:locale" content="fa_IR">
-<meta property="og:image" content="${origin.href}city.webp">`,
+let index = readFileSync(file, 'utf8')
+index = index.replace(
+  /<link rel="canonical" href="[^"]*">/,
+  `<link rel="canonical" href="${origin.href}">`,
+)
+index = index.replace(
+  /<meta property="og:image" content="[^"]*">/,
+  `<meta property="og:image" content="${origin.href}city.webp">`,
 )
 writeFileSync(file, index)
 for (const [, url] of index.matchAll(/(?:src|href)="([^"]+)"/g))
