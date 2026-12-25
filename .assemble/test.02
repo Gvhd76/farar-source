@@ -1,0 +1,147 @@
+    const k = pursuitLevel(stars)
+    assert(k.units === stars)
+    assert(nextEscape({ when: 10, visible: false }, 10, 10, stars) > prev)
+    prev = nextEscape({ when: 10, visible: false }, 10, 10, stars)
+    const unit = dispatch(room, grid, units, target, 0)
+    assert(unit && dist(unit, target) >= 68)
+    for (let j = 0; j < 39; j++)
+      for (const c of units) stepPatrol(c, target, 1 / 30, stars, grid, units, j / 30)
+  }
+  for (let i = 0; i < 540; i++) {
+    for (const c of units) stepPatrol(c, target, 1 / 30, 6, grid, units, i / 30)
+    battle.update(1 / 30, 6, units, 0, false, 0)
+  }
+  console.log(
+    'patrol arrivals',
+    units.map((u) => [Math.round(dist(u, target)), u.crew.length]),
+  )
+  assert(battle.foes.length >= 8)
+  battle.retire(units[0])
+  assert(!battle.foes.some((a) => a.squad === units[0]))
+  console.log('PASS 1–6 dispatch curve and longer search, reinforcements, crew cleanup')
+}
+{
+  S.bounty = false
+  for (const [x, z, role] of [
+    [-70, -39, 'panther'],
+    [70, 43, 'wolf'],
+    [-200, 40, 'panther'],
+    [40, 200, 'wolf'],
+  ]) {
+    const p = { x: x + 2, z: z + 9, yaw: 0 },
+      cars = [],
+      scene = new Scene(),
+      grid = collisions(town.solid, [], [], cars)
+    let injured = 0,
+      deadCops = 0,
+      fallen = 0
+    const battle = combat(
+      scene,
+      grid,
+      p,
+      [],
+      () => {},
+      () => injured++,
+      [],
+      () => cars,
+    )
+    const allies = new Set(),
+      cops = new Set()
+    const balance = S.wallet
+    for (let i = 0; i < 35 * 30; i++) {
+      battle.district.update(1 / 30, 0, false, () => {})
+      battle.watch.update(1 / 30, 0, cars, false)
+      battle.update(1 / 30, 0, cars, 0, false, 0)
+      for (const a of battle.foes) {
+        if (a.role === role) allies.add(a)
+        if (a.role === 'police') cops.add(a)
+        assert(!a.engage && !a.provoked && !a.attacked)
+      }
+    }
+    deadCops = [...cops].filter((a) => a.dead).length
+    fallen = [...allies].filter((a) => a.dead).length
+    console.log('clash', x, z, role, allies.size, cops.size, 'down', fallen, deadCops)
+    assert(allies.size >= 3 && cops.size === 2)
+    assert.equal(injured, 0)
+    assert.equal(balance, S.wallet)
+    assert(fallen + deadCops > 0)
+    battle.clear()
+    assert(!cars.length && !battle.foes.length)
+  }
+  console.log(
+    'PASS patrol vs crews at both home and street locations, no player targeting or free payout',
+  )
+}
+{
+  // Car versus pedestrians: fast frames must not skip a walker, and hits knock them down.
+  const from = { x: 4, z: 0 },
+    to = { x: 16, z: 0 },
+    yaw = Math.PI / 2
+  assert.equal(HIT_SPEED, 2.2)
+  assert(carStrikes(from, to, yaw, 0, 9.8, 0.2))
+  assert(carStrikes(from, to, yaw, 0, 12.4, -0.3))
+  assert(!carStrikes(from, to, yaw, 0, 10, 3.4))
+  assert(!carStrikes(from, to, yaw, 0, 18.5, 0))
+  const walker = { x: 10, z: 0, role: 'walker', dead: false, hp: 52, max: 52, fall: 0 }
+  knockPedestrian(walker, yaw, 12)
+  assert(walker.dead && walker.hp === 0 && walker.fall === 0)
+  assert(walker.knockX > 0.99)
+  console.log('PASS swept car footprints hit pedestrians at speed, side walkers are untouched')
+}
+{
+  // Home: the door beside the start is reachable, inside actions heal, dress and sleep.
+  assert(landmarks.includes(playerHome))
+  assert(places.includes(playerHome))
+  assert(places.indexOf(playerHome) >= people.length)
+  assert(!staticGrid.blocked(homeDoor.x, homeDoor.z, 0.32))
+  assert(!staticGrid.blocked(playerHome.x, playerHome.z, 0.32))
+  assert(staticGrid.blocked(-19, 40, 0.32))
+  assert(atHome({ x: homeDoor.x + 1.4, z: homeDoor.z, yaw: 0 }))
+  assert(!atHome({ x: 10, z: 25 }))
+  const savedHealth = S.health,
+    savedOutfit = S.outfit,
+    savedClothes = S.clothes.slice(),
+    savedHour = S.hour,
+    savedDay = S.day
+  S.health = 25
+  assert(eatHome(0).includes('جان'))
+  assert.equal(S.health, 100)
+  assert(eatHome(1).includes('کامل'))
+  assert.equal(S.health, 100)
+  S.health = 20
+  eatHome(2)
+  assert.equal(S.health, 40)
+  S.clothes = [0]
+  S.outfit = 0
+  wearHome(3)
+  assert.equal(S.outfit, 3)
+  assert(S.clothes.includes(3))
+  assert(wearHome(99) === '')
+  S.wanted = 4
+  S.health = 30
+  S.hour = 22
+  S.day = 3
+  sleepHome()
+  assert.equal(S.health, 100)
+  assert.equal(S.hour, 7)
+  assert.equal(S.day, 0)
+  assert.equal(S.wanted, 0)
+  const html = homeMenu((act, label) => '<button data-act="' + act + '">' + label + '</button>')
+  for (const action of ['house:eat:0', 'house:wear:1', 'house:sleep', 'house:save', 'house:exit'])
+    assert(html.includes(action), action)
+  assert(html.includes('خانهٔ امن'))
+  S.health = 25
+  S.outfit = 3
+  S.clothes = savedClothes
+  S.clothes = [...new Set([...S.clothes, 3])]
+  const round = restoreState(JSON.parse(JSON.stringify(S)))
+  assert.equal(round.health, 25)
+  assert.equal(round.outfit, 3)
+  assert(round.clothes.includes(3))
+  S.health = savedHealth
+  S.outfit = savedOutfit
+  S.clothes = savedClothes
+  S.hour = savedHour
+  S.day = savedDay
+  console.log('PASS safe-house door and map marker, food, wardrobe, sleep and save round-trip')
+}
