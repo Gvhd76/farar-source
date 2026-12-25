@@ -1,5 +1,6 @@
 import { lane, links, isSquare, deck, slope } from './networkRoads'
 import { carList } from './vehicles.js'
+import { insideVehicle } from './physics'
 import * as T from 'three'
 import { setCarRange, automobile, character, Batch } from './models'
 import { paints, roads, people, dist, poiColor, state as S, clamp, mixAngle } from './shared'
@@ -32,6 +33,27 @@ export function marker(symbol, col) {
   const sprite = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthWrite: false }))
   sprite.scale.setScalar(1.12)
   return sprite
+}
+// Swept footprint check: a fast car cannot pass through a pedestrian between two frames.
+export const HIT_SPEED = 2.2
+export function carStrikes(from, to, yaw, id, x, z, r = 0.42) {
+  const dx = to.x - from.x,
+    dz = to.z - from.z,
+    n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.33))
+  for (let i = 0; i <= n; i++) {
+    const t = i / n
+    if (insideVehicle(x, z, { x: from.x + dx * t, z: from.z + dz * t, yaw }, id, r)) return true
+  }
+  return false
+}
+export function knockPedestrian(a, yaw, speed) {
+  const dir = Math.sign(speed) || 1
+  a.dead = true
+  a.hp = 0
+  a.fall = 0
+  a.knockX = Math.sin(yaw) * dir
+  a.knockZ = -Math.cos(yaw) * dir
+  return true
 }
 // Pick a side only when the vehicle's projected path crosses the pavement near this walker.
 export function evade(w, car, speed) {
@@ -195,14 +217,24 @@ export function streets(scene, solid) {
       }
       a.dead = false
       a.hp = a.max
+      a.knockX = a.knockZ = 0
       a.m.rotation.x = 0
       return false
     }
+    if (a.knockX || a.knockZ) {
+      const slide = Math.max(0, 1 - a.fall / 0.44) * 5.6 * dt
+      const nx = a.x + a.knockX * slide,
+        nz = a.z + a.knockZ * slide
+      if (clear(nx, nz)) {
+        a.x = nx
+        a.z = nz
+      }
+    }
     const progress = Math.min(1, a.fall * 2.15)
     a.m.visible = a.fall < 4.2
+    a.m.position.set(a.x, 0.03 + progress * 0.21 - Math.max(0, a.fall - 3.5), a.z)
     a.m.rotation.order = 'YXZ'
     a.m.rotation.x = Math.PI * 0.5 * progress
-    a.m.position.y = 0.03 + progress * 0.21 - Math.max(0, a.fall - 3.5)
     if (a.flag) a.flag.visible = false
     return true
   }
@@ -257,6 +289,7 @@ export function streets(scene, solid) {
     bulbs.count = n
     bulbs.instanceMatrix.needsUpdate = bulbs.instanceColor.needsUpdate = true
   }
+  let drove = null
   function update(
     dt,
     t,
@@ -268,14 +301,32 @@ export function streets(scene, solid) {
     patrol = [],
     speed = 0,
     closed = false,
+    vehicle = S.vehicle,
+    onHit = null,
   ) {
     alarm = Math.max(0, alarm - dt)
     const range = [58, 87, 115][S.quality]
     showSignals(t, p, range)
+    const pace = Math.abs(speed)
+    const hits = driving && pace >= HIT_SPEED
+    const from = drove && hits && dist(drove, p) < 18 ? drove : p
+    const to = { x: p.x, z: p.z }
+    const strike = (a) => {
+      knockPedestrian(a, p.yaw, speed)
+      hit(a, dt)
+    }
+    function hit(a, dt) {
+      onHit?.(a, vehicle, pace)
+      fallen(a, dt, combat)
+    }
     for (const vendor of merchants) {
       if (fallen(vendor, dt, combat)) continue
       const { m, flag, p: npc } = vendor
       const d = dist(npc, p)
+      if (hits && d < 16 && carStrikes(from, to, p.yaw, vehicle, npc.x, npc.z)) {
+        strike(vendor)
+        continue
+      }
       vendor.flinch = Math.max(0, (vendor.flinch || 0) - dt * 4.6)
       m.rotation.x = vendor.flinch * 0.21
       m.position.y = 0.03
@@ -293,6 +344,10 @@ export function streets(scene, solid) {
     for (const w of walkers) {
       if (fallen(w, dt, combat)) continue
       const d = dist(w, p)
+      if (hits && d < 16 && carStrikes(from, to, p.yaw, vehicle, w.x, w.z)) {
+        strike(w)
+        continue
+      }
       const panic = alarm && dist(w, fear) < 22
       if (panic) w.dir = w.z > fear.z ? 1 : -1
       else if (Math.abs(w.z - w.origin) > 24) w.dir = Math.sign(w.origin - w.z)
@@ -336,6 +391,7 @@ export function streets(scene, solid) {
       w.m.rotation.x = w.flinch * 0.211
       w.m.userData.animate(w.phase, pace > 3 ? 1 : pace ? 0.53 : 0)
     }
+    drove = driving ? { x: p.x, z: p.z, yaw: p.yaw } : null
     if (closed) return
     for (const a of traffic) {
       let blocked = false
