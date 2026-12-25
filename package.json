@@ -1,6 +1,6 @@
 {
   "name": "farar",
-  "version": "1.19.2",
+  "version": "1.19.3",
   "description": "فرار از واقعیت",
   "main": "server.js",
   "scripts": {
@@ -37,7 +37,7 @@
     "four-ui": "node four-browsers114.mjs",
     "zones": "node zones115.mjs",
     "cover": "node check115.mjs",
-    "relay": "node build-relay.mjs",
+    "relay": "npm run build && node build-relay.mjs",
     "gestures": "node gesture115.mjs",
     "rally": "node check116.mjs",
     "rally-ui": "node social116.mjs",

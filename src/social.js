@@ -430,6 +430,8 @@ export function social(enterLandscape) {
         wallet = body.wallet
         if (!wallet.gold && style.paint === 4) style.paint = 1
       }
+      if (op === 'join' && (!body.room || !body.room.players?.some((p) => p.id === body.id)))
+        throw Error('net')
       if (body.room && op !== 'leave') {
         if (room && room.code === body.room.code && body.room.revision < room.revision) return null
         stamp = lastSync = end
@@ -573,7 +575,7 @@ export function social(enterLandscape) {
       }
       if (a === 'join') {
         const code = codeOf($('#sunCode').value)
-        if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) return note(L.errors.code)
+        if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) return note(L.errors.invalidCode)
         await send('join', { code })
         return
       }
@@ -581,7 +583,7 @@ export function social(enterLandscape) {
       await send(a, a === 'ready' ? { ready: !player.ready } : a === 'quick' ? { msg: Number(b) } : {})
     } catch (e) {
       if (a === 'practice' && !L.errors[e.message]) return practice()
-      note(L.errors[e.message] || L.errors.net)
+      note(L.errors[e.message] || (e.name === 'AbortError' ? L.errors.timeout : L.errors.net))
     } finally {
       busy = false
     }
@@ -797,7 +799,12 @@ export function social(enterLandscape) {
     }
   })
   setInterval(sync, 45)
-  const invite = location.hash.match(/^#race=([A-HJ-NP-Z2-9]{6})$/i)?.[1]?.toUpperCase()
+  const inviteRaw = location.hash.match(/^#race=([^&]+)/)?.[1] || ''
+  let inviteDecoded = inviteRaw
+  try {
+    inviteDecoded = decodeURIComponent(inviteRaw)
+  } catch {}
+  const invite = /^[A-HJ-NP-Z2-9]{6}$/.test(codeOf(inviteDecoded)) ? codeOf(inviteDecoded) : ''
   if (invite)
     queueMicrotask(() => {
       $('#socialHome span').textContent = L.invited
