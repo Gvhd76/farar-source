@@ -1,0 +1,807 @@
+    cooldown = t + interval - late
+    fireQueue = 0
+    if (!S.drawn) drawWeapon(true)
+    guard = false
+    guardUntil = hitAt = queuedUntil = punch = 0
+    lastShot = t
+    lift = 1
+    spinTime = t
+    aimPose()
+    placeCamera()
+    const base = liftCamera()
+    life.frighten(p)
+    const hit = battle.attack(false, avatar, yaw, driving, height, camera)
+    S.rounds[S.weapon]--
+    if (!S.rounds[S.weapon]) refill()
+    lastUI = 0
+    const kickForce = [0.022, burst ? 0.016 : 0.011, 0.048, 0.009, 0.024, 0.042][S.weapon]
+    kick = Math.min(0.056, kick + kickForce * (aiming() ? 0.8 : 1))
+    shake = Math.max(shake, [0.076, 0.054, 0.152, 0.037, 0.083, 0.112][S.weapon])
+    if (burst) yaw = wrap(yaw + Math.sin(1.76 * S.rounds[S.weapon]) * (aiming() ? 0.0016 : 0.003))
+    if ((hit || S.mission?.id !== 3) && (!wanted || t - heat > 8)) heatUp()
+  }
+  function contact() {
+    hitAt = 0
+    if (driving || boarding || height > 0.35) return
+    const landed = battle.attack(true, avatar, p.yaw, false, height, camera, combo, !!practice)
+    if (landed) {
+      shake = Math.max(shake, combo === 2 ? 0.29 : 0.12)
+      if (!practice) life.frighten(p, 3)
+      streak = t < streakUntil ? streak + 1 : 1
+      streakUntil = t + 0.82
+      feedback(blows[combo].name + (streak > 1 ? '  × ' + num(streak) : ''))
+      if (!practice && (!wanted || t - heat > 8)) heatUp()
+    }
+  }
+  function injure(amount) {
+    if (inHouse) return
+    hurt = 1
+    if (practice) {
+      practice.hp = Math.max(0, practice.hp - amount)
+      lastUI = 0
+      feedback('ضربه خوردی', false)
+      return
+    }
+    S.health = Math.max(0, S.health - amount)
+    lastUI = 0
+    tone(98, 0.29, 0.29, 'sawtooth', 31)
+    if (!S.health) {
+      stopLens()
+      // A medical bill replaces the arrest fine when the player is defeated.
+      const fee = Math.min(10000, S.wallet)
+      S.wallet -= fee
+      S.health = 100
+      endPursuit()
+      resetCombo()
+      lower()
+      S.drawn = false
+      const door = people.find((n) => n.kind === 'health').door
+      p.x = door.x + door.sign * 2.83
+      p.z = door.z
+      p.yaw = yaw = (door.sign * PI) / 2
+      pitch = 0.119
+      distance = 1
+      walking = gait = punch = height = vy = skid = boarding = lift = 0
+      driving = sliding = false
+      call(true)
+      controls.layout(false)
+      persist()
+      toast('بیمارستان مهر • ' + (fee ? 'هزینهٔ درمان ' + num(fee) + ' تومان' : 'درمان رایگان'), 4100)
+    }
+  }
+  function exitCar() {
+    if (!driving) return
+    if (Math.abs(speed) > 3) return toast('اول توقف کن')
+    const spot = physics.exitSpot(car, S.vehicle)
+    if (!spot) {
+      toast('جای کافی برای پیاده شدن نیست. کمی جابه‌جا شو')
+      return false
+    }
+    if (!isBike(S.vehicle)) carModel.userData.roll(0)
+    if (S.report.step === 1 && atWall() && !isBike(S.vehicle) && !unsafe()) {
+      S.report.step = 2
+      toast('سایه • جلوی دیوار بیا و دوربین خبری رو باز کن.', 2500)
+    }
+    resetDrive()
+    Object.assign(p, spot)
+    carModel.rotation.z = avatar.rotation.z = 0
+    height = vy = speed = skid = 0
+    driving = false
+    controls.layout(false)
+    lastUI = 0
+    tone(132, 0.23, 0.26)
+    persist()
+    return true
+  }
+  function board() {
+    if (driving) return exitCar()
+    if (boarding > 0) return
+    scan()
+    if (!nearCar) return toast('به ماشین نزدیک‌تر شو')
+    if (nearCar !== car) {
+      const idx = nearCar.id
+      if (isBike(idx) && !S.owned.includes(idx)) return toast(cars[idx] + ' برای فروشه. به بهمن سر بزن')
+      const theft = nearCar.traffic || !isBike(idx)
+      returnPersonal()
+      if (theft)
+        S.theft = { original: S.vehicle, damage: 0, paint: nearCar.paint ?? vehicles[idx].paint }
+      S.vehicle = idx
+      installCar({ x: nearCar.x, z: nearCar.z, yaw: nearCar.yaw })
+      if (nearCar.traffic) life.removeCar(nearCar)
+      else {
+        parked.splice(parked.indexOf(nearCar), 1)
+        disposeModel(nearCar.model)
+      }
+      if (theft) {
+        life.frighten(p, 3.8)
+        heatUp()
+        toast('سرقت ' + cars[idx] + ' • برای برگشت به وسیلهٔ خودت «فراخوان» رو بزن', 3200)
+      }
+    }
+    lower()
+    resetCombo()
+    boarding = 0.32
+    spinTime = -5
+    vy = height = 0
+    tone(140, 0.33, 0.32, 'triangle', 310)
+  }
+  function nearby(r) {
+    let i = -1
+    people.forEach((v, j) => {
+      if (life.merchants[j].dead) return
+      const d = Math.min(dist(p, v), v.door ? dist(p, v.door) : 1e5)
+      if (d < r) {
+        r = d
+        i = j
+      }
+    })
+    return i
+  }
+  function canService() {
+    return driving && !trial && S.damage > 0 && Math.abs(speed) < 1.9 && dist(p, people[7]) < 9
+  }
+  function scan() {
+    lookAtNpc = driving || boarding ? -1 : nearby(4.12)
+    nearCar = dist(p, car) < 5.4 ? car : null
+    for (const pool of [parked, life.traffic])
+      for (const a of pool) {
+        const d = dist(p, a)
+        if (d < 3.45 && (!nearCar || d < dist(p, nearCar)) && (!a.traffic || a.speed < 0.35)) nearCar = a
+      }
+  }
+  function destination() {
+    return trial || practice ? null : shop.destination() || cases.goal() || places[tracked]
+  }
+  function map() {
+    modal(
+      'map',
+      'نقشهٔ تهران',
+      '<div class="mapBody"><canvas width="840" height="840" id="cityMap"></canvas><div class="mapList">' +
+        places
+          .map((v, i) => ({ v, i }))
+          .filter(({ v }) => {
+            if (v === newsroom[1] && !S.report.step) return false
+            const i = sanctuaries.indexOf(v)
+            return i < 0 || siteOpen(S.circle, i)
+          })
+          .sort(
+            (a, b) =>
+              Number(!!b.v.role) - Number(!!a.v.role) ||
+              Number(b.i >= people.length) - Number(a.i >= people.length),
+          )
+          .map(({ v, i }) =>
+            btn(
+              'route:' + i,
+              num(i + 1) + '　' + v.place,
+              '',
+              i === tracked ? 'gold' : '',
+              num(dist(p, v)) + ' م',
+            ),
+          )
+          .join('') +
+        '</div></div>' +
+        (S.mission ? shop.ongoing() : tracked >= 0 ? btn('route:-1', 'پاک کردن مسیر', 'X') : ''),
+      'mapPanel',
+    )
+    drawMap(
+      $('#cityMap'),
+      p,
+      p.yaw,
+      driving ? null : car,
+      destination(),
+      [...police, ...battle.foes.filter((f) => !f.dead && !f.seated)],
+      online.peers,
+      true,
+      wanted ? channel.report : null,
+    )
+  }
+  const deskIndex = places.indexOf(newsroom[0])
+  const nearDesk = () => dist(p, newsroom[0]) < 10.25
+  const atWall = () => dist(p, newsroom[1]) < 16.8
+  const unsafe = () => !!wanted || battle.gang.active || battle.district.active
+  const canRide = () => driving && !isBike(S.vehicle) && Math.abs(speed) < 1.65
+  function reportAction() {
+    if (trial || practice || boarding || unsafe()) return ''
+    return assignment(S.report, nearDesk(), atWall(), driving, isBike(S.vehicle), speed)
+  }
+  function houseScreen(msg) {
+    modal('home', 'خانهٔ من', homeMenu(btn), 'cafe')
+    if (msg) toast(msg, 2200)
+  }
+  function openHouse() {
+    if (driving || boarding || trial || practice) return
+    inHouse = true
+    lower()
+    houseScreen()
+  }
+  function houseAct(a, b) {
+    if (!inHouse) return
+    switch (a) {
+      case 'eat':
+        houseScreen(eatHome(+b))
+        persist()
+        break
+      case 'wear':
+        redress()
+        houseScreen(wearHome(+b))
+        persist()
+        break
+      case 'sleep':
+        speed = 0
+        endPursuit()
+        houseScreen(sleepHome())
+        persist()
+        break
+      case 'save':
+        persist()
+        toast('بازی ذخیره شد', 2000)
+        break
+      case 'exit':
+        close()
+        toast('از خانه بیرون اومدی')
+        break
+    }
+  }
+  function stopLens() {
+    if (!news.active) return
+    news.lens(false)
+    pitch = 0.135
+    controls.release()
+    lastUI = 0
+  }
+  function reportWindow() {
+    const q = S.report
+    modal(
+      'press',
+      'آخرین تیتر',
+      news.story(
+        btn,
+        canRide(),
+        q.step > 1 ? atWall() && !driving : nearDesk(),
+        unsafe(),
+        deskIndex + Number(q.step > 0),
+      ),
+      'pressPanel',
+    )
+    if (q.step < 3 || $('.speaker')) speaker(3, unsafe() ? 3 : q.step > 0 ? 1 : 0)
+  }
+  function stopForReport() {
+    if (!canRide() || !atWall() || S.report.step !== 1 || unsafe()) return
+    if (!exitCar()) return
+    if (!S.mission) tracked = deskIndex + 1
+    persist()
+    toast('سایه • از سمت خیابون عکس بگیر. حدود ۶ متر از دیوار فاصله بگیر.', 3400)
+  }
+  function startLens() {
+    if (!atWall() || driving || unsafe() || ![2, 3].includes(S.report.step)) return
+    if (!$('#overlay').hidden) close()
+    drawWeapon(false)
+    controls.release()
+    resetCombo()
+    yaw = Math.atan2(newsroom[1].x - p.x, p.z - newsroom[1].z)
+    pitch = -0.05
+    news.lens(true)
+    $('#toast').hidden = true
+  }
+  function shutter() {
+    if (!news.active || !news.ready || unsafe()) return
+    placeCamera()
+    news.focus(camera)
+    if (!news.ready) return
+    renderer.render(scene, camera)
+    news.capture(renderer.domElement)
+    S.report.step = 3
+    stopLens()
+    tone(1154, 0.093, 0.13, 'triangle', 112)
+    persist()
+    reportWindow()
+  }
+  function act(action, a, b) {
+    if (news.active) {
+      if (action === 'shutter' || action === 'use') shutter()
+      else if (action === 'endLens') stopLens()
+      return
+    }
+    if (practice) {
+      if (action === 'finishSpar') return finishSpar()
+      if (!['hit', 'guard', 'jump'].includes(action)) return
+    }
+    if (trial) {
+      if (trial.race) {
+        if (['enter', 'rejoin'].includes(action)) return returnToGate(trial.race)
+        if (action === 'restartCup') return finishTrial('restart')
+        if (action === 'map') return ui.show('pause')
+      }
+      if (['enter', 'finishTrial'].includes(action)) return finishTrial()
+      if (!['horn', 'camera'].includes(action)) return
+    }
+    if (!trial && !practice && cases.action(action, a, driving)) return
+    switch (action) {
+      case 'startCup':
+        return startCup()
+      case 'course':
+      case 'mount':
+      case 'assist':
+        if (action === 'course') S.cup.course = +a === 1 ? 1 : 0
+        if (action === 'mount') S.cup.bike = +a === 1
+        if (action === 'assist') S.cup.assist = !S.cup.assist
+        save()
+        return cupMenu(ui, S.cup)
+      case 'cup':
+        return cupMenu(ui, S.cup)
+      case 'press':
+        return reportWindow()
+      case 'pickup':
+        if (S.report.step || unsafe() || !nearDesk() || !canRide()) return
+        S.report.step = 1
+        news.board()
+        if (!S.mission) tracked = deskIndex + 1
+        persist()
+        close()
+        toast('سایه • بریم غرب شهر. کنار دیوار خورشید نگه دار.', 3000)
+        return
+      case 'pressCam':
+        return startLens()
+      case 'publish': {
+        const pay = issue(S.report, S.circle, a)
+        if (!pay) return
+        S.wallet += pay
+        S.count++
+        smileUntil = t + 5
+        if (newsroom.includes(places[tracked])) tracked = -1
+        persist()
+        reportWindow()
+        return
+      }
+      case 'mehrad':
+        modal('mehrad', 'حلقهٔ خورشید', circle.dossier(btn, !driving, places.indexOf(sanctuaries[0])), '')
+        return speaker(0, S.circle.clues === 3 ? 2 : S.circle.history === 'assist' ? 1 : 0)
+      case 'safeTalk':
+      case 'witness': {
+        const site = circle.contacts.near()
+        if (!site || driving || boarding) return
+        if (action === 'safeTalk') drawWeapon(false)
+        modal(
+          'witness',
+          'صفحهٔ گمشده',
+          circle.contacts.story(site, btn, places.indexOf(sanctuaries[0]), carrying()),
+          '',
+        )
+        return speaker(site, carrying() ? 3 : site === 2 || S.circle.clues > site ? 1 : 0)
+      }
+      case 'evidence': {
+        const site = circle.contacts.near()
+        if (!site || driving || boarding || carrying()) return
+        const msg = evidence(S.circle, site, a)
+        if (!msg) return
+        if (!S.mission) tracked = places.indexOf(sanctuaries[0]) + (S.circle.clues % 3)
+        persist()
+        close()
+        toast(msg, 2900)
+        return
+      }
+      case 'circle': {
+        if (!circle.near() || driving) return
+        let msg = decide(S.circle, a)
+        if (msg) {
+          if (a === 'listen' && !S.mission) tracked = places.indexOf(sanctuaries[0]) + 1
+          if (S.circle.state === 'defeated' && S.circle.ending === 'peace') {
+            S.wallet += reward(S.circle)
+            smileUntil = t + 5
+            msg = 'حلقه منحل شد • ' + num(reward(S.circle)) + ' تومان پاداش'
+          }
+          if (S.circle.state === 'defeated' && sanctuaries.includes(places[tracked])) tracked = -1
+          persist()
+          close()
+          toast(msg, 2800)
+        }
+        return
+      }
+      case 'shahin':
+        return modal(
+          'shahin',
+          'پروندهٔ شاهین',
+          battle.gang.dossier() +
+            (battle.gang.active
+              ? btn('back', 'برگشت به شهر', 'Play', 'gold')
+              : btn('challenge', 'دعوت به رویارویی', 'Flame', 'gold')),
+          '',
+        )
+      case 'challenge':
+        if (S.mission || wanted || boarding) return toast('بعد از پایان مأموریت و تعقیب امتحان کن')
+        close()
+        if (!battle.gang.start()) toast('برای رویارویی به خیابون نزدیک‌تر شو')
+        return
+      case 'spar':
+        return startSpar()
+      case 'studio':
+        return garage.studio(a)
+      case 'detail':
+        return garage.detail(+a)
+      case 'mood':
+        return garage.mood(+a)
+      case 'demo':
+        return garage.demo(+a)
+      case 'pose':
+        return garage.pose()
+      case 'wearFace':
+        if (+a === 6 && S.avatar !== 6) S.outfit = 0
+        S.avatar = +a
+        redress()
+        persist()
+        return close()
+      case 'aim':
+        if (!canEquip()) return
+        if (aiming()) lower()
+        else {
+          if (!S.drawn) drawWeapon(true)
+          sights = true
+          spinTime = t
+          lastUI = 0
+        }
+        return
+      case 'magazine':
+        return refill()
+      case 'nextGun':
+        if (!canEquip()) return
+        if (S.arms.length < 2) return garage.studio('arms')
+        return act('selectArm', S.arms[(S.arms.indexOf(S.weapon) + 1) % S.arms.length])
+      case 'draw':
+        if (canEquip()) drawWeapon(!S.drawn)
+        return
+      case 'selectArm':
+        if (!canEquip()) return
+        if (!S.arms.includes(+a)) return toast('این سلاح رو از اسلحه‌خانه بخر')
+        if (S.weapon !== +a) reloadLeft = 0
+        S.weapon = +a
+        fireQueue = 0
+        return drawWeapon(true)
+      case 'garage':
+        return garage.open()
+      case 'inspect':
+        return garage.choose(+a)
+      case 'trial':
+        return beginTrial(+a)
+      case 'route':
+        if (S.book.job) return act('chapters')
+        if (S.mission) return toast('اول مأموریت فعلی رو تمام یا لغو کن')
+        tracked = +a
+        persist()
+        close()
+        break
+      case 'swap':
+        swap()
+        break
+      case 'call':
+        call()
+        persist()
+        close()
+        break
+      case 'rescue':
+        lower()
+        p.x = 10
+        p.z = 25
+        p.yaw = 0
+        yaw = -0.286
+        pitch = 0.139
+        speed = height = vy = skid = boarding = 0
+        driving = false
+        call(true)
+        controls.layout(false)
+        if (wanted) penalty()
+        else battle.clear()
+        persist()
+        close()
+        break
+      case 'map':
+        map()
+        break
+      case 'house':
+        return houseAct(a, b)
+      case 'use':
+        if (boarding > 0) return
+        if (!driving && atHome(p)) return openHouse()
+        if (cases.nearby(driving)) return cases.use(driving, speed)
+        if (reportAction()) {
+          if (S.report.step === 1) return stopForReport()
+          if (S.report.step === 2) return startLens()
+          return reportWindow()
+        }
+        if (!driving && circle.near()) return act('mehrad')
+        if (!driving && circle.contacts.near()) return act('witness')
+        if (canService()) return shop.open(7, true)
+        scan()
+        if (lookAtNpc >= 0) shop.open(lookAtNpc)
+        else board()
+        break
+      case 'enter':
+        board()
+        break
+      case 'horn':
+        if (driving) {
+          tone(310, 0.39, 0.2, 'square')
+          tone(395, 0.43, 0.13, 'square')
+        }
+        break
+      case 'camera':
+        if (driving) {
+          viewMode = (viewMode + 1) % 4
+          distance = [1, 1, 1.39, 0.75][viewMode]
+          yaw = p.yaw
+          look = tilt = 0
+          pitch = 0.139
+          spinTime = -10
+          lastUI = 0
+          if (!trial) {
+            S.driveView = viewMode
+            persist()
+          }
+          toast(
+            [
+              'نمای سوم‌شخص',
+              isBike(currentVehicle()) ? 'دید موتورسوار' : 'پشت فرمان',
+              'دوربین دور',
+              'دوربین نزدیک',
+            ][viewMode],
+            1050,
+          )
+        }
+        break
+      case 'shoot':
+        waitForRelease = false
+        attack(false, true)
+        break
+      case 'hit':
+        waitForRelease = false
+        attack(true, true)
+        break
+      case 'jump':
+        if (!driving && height <= 0.01 && boarding === 0) {
+          vy = 5.94
+          tone(248, 0.18, 0.13, 'sine', 480)
+        }
+        break
+      default:
+        shop.act(action, a)
+    }
+  }
+  function penalty() {
+    const cost = Math.min(S.wallet, wanted * 5500)
+    S.wallet -= cost
+    endPursuit()
+    if (S.theft) {
+      speed = 0
+      driving = false
+      boarding = 0
+      controls.layout(false)
+      call(true)
+    }
+    toast('توقف پلیس • جریمه ' + num(cost) + ' تومان')
+  }
+  function endPursuit() {
+    wanted = 0
+    backupAt = 0
+    speed = 0
+    fine = 0
+    for (let cop of police) disposeModel(cop.m)
+    police.length = 0
+    battle.clear()
+    waitForRelease = true
+    lastUI = 0
+  }
+  const channel = radio()
+  let scanAt = 0,
+    backupAt = 0
+  function heatUp() {
+    channel.sight(p, t)
+    if (wanted && t - heat < 1.6) return
+    heat = t
+    wanted = Math.min(6, wanted + 1)
+    if (wanted === 6 && !S.bounty) {
+      S.bounty = true
+      persist()
+    }
+    if (police.length < pursuitLevel(wanted).units && t >= backupAt) {
+      if (dispatch(scene, physics, police, p, yaw)) backupAt = t + pursuitLevel(wanted).backupDelay
+    }
+    lastUI = 0
+    toast(
+      wanted === 6
+        ? 'شش ستاره • جایزه‌بگیرها برای همیشه دنبالتن'
+        : 'تحت تعقیب • ' + num(wanted) + ' ستاره',
+      wanted === 6 ? 3600 : 1350,
+    )
+  }
+  function chase(dt) {
+    if (!wanted || inHouse) return
+    const rank = pursuitLevel(wanted)
+    if (t >= scanAt) {
+      channel.scan(p, t, police, battle.foes, policeSees, wanted)
+      scanAt = t + rank.radioDelay
+    }
+    const last = channel.report
+    if (t - lastShot < 0.16 && !last.visible) channel.sight(p, t)
+    // A unit can occasionally lose its departure bay to passing traffic.
+    for (let i = police.length - 1; i >= 0; i--) {
+      const c = police[i]
+      const spent = c.crew.filter((a) => a?.dead).length === 2
+      const stranded = c.age > 14 && dist(c, last) > 112
+      c.lostTime = spent ? (c.lostTime || 0) + dt : 0
+      if (
+        c.lostTime > 10 - wanted * 0.75 ||
+        stranded ||
+        (police.length > rank.units && dist(c, p) > 42)
+      ) {
+        battle.retire(c)
+        disposeModel(c.m)
+        police.splice(i, 1)
+      }
+    }
+    // Respond to a confirmed report. Do not send new units to the hidden player's coordinates.
+    if (police.length < rank.units && t >= backupAt) {
+      const c = dispatch(scene, physics, police, last, yaw, p)
+      backupAt = t + (c ? rank.backupDelay : 1.2)
+    }
+    for (const c of police) {
+      stepPatrol(c, last, dt, wanted, physics, police, t)
+      if (c.redriving) {
+        c.redriving = false
+        if (c.unit === 0) toast('گشت دوباره راه افتاد', 1650)
+      }
+    }
+    let arrest = Infinity
+    for (const a of battle.foes)
+      if (!a.dead && !a.gang) {
+        const d = dist(a, p)
+        if (
+          a.role === 'police' &&
+          !a.seated &&
+          !a.squad?.recall &&
+          !a.exit &&
+          d < 3.15 &&
+          policeSees(a, p)
+        )
+          arrest = Math.min(arrest, d)
+      }
+
+    if (arrest < 3.15 && Math.abs(speed) < 2.8 && walking < 0.1 && t - lastShot > 1.3 && !punch)
+      fine += dt
+    else fine = 0
+    if (fine > 3.3) {
+      penalty()
+      persist()
+      return
+    }
+    if (nextEscape(last, t, heat, wanted) <= 0) {
+      heat = t - 8
+      wanted--
+      if (!wanted) {
+        backupAt = 0
+        for (let c of police) disposeModel(c.m)
+        police.length = 0
+        battle.clearPolice()
+        waitForRelease = true
+        persist()
+        toast('از تعقیب پلیس خارج شدی')
+      }
+    }
+  }
+  // Running over a pedestrian uses the same heat and police reaction as other violence.
+  function ranOver(victim, id, force) {
+    if (trial || practice) return
+    const strength = clamp(force / 26, 0.2, 0.86)
+    shake = Math.max(shake, strength * 0.7)
+    crunch(strength)
+    speed *= 0.74
+    life.frighten(p, 4.4)
+    if (!wanted || t - heat > 1.6) heatUp()
+    toast('زیر گرفتی! رهگذر زمین خورد • تحت تعقیب', 2100)
+    persist()
+  }
+  function collision(x, z) {
+    if (practice) return !insideRing(x, z) || Math.hypot(practice.foe.x - x, practice.foe.z - z) < 0.88
+    return driving ? vehicleBlocked(x, z, p.yaw, currentVehicle()) : walkBlocked(x, z, car, S.vehicle)
+  }
+  function motion(dt) {
+    cycle(dt)
+    const k = controls.get()
+    const race = trial?.race
+    if (race) {
+      if (race.countdown > 0 || race.recovery > 0) {
+        k.y = k.x = 0
+        k.brake = false
+      } else if (
+        race.assist &&
+        !k.brake &&
+        k.y >= 0 &&
+        speed > brakeCurve(race.course, race.progress, race.bike ? 12.6 : 10.7, 99, 10) + 0.35
+      ) {
+        k.y = -1
+      }
+    }
+    if (news.active) {
+      k.fire = k.melee = k.guard = k.run = false
+    }
+    rearView = driving && !!k.rear && !aiming() && !k.fire
+    sliding = false
+    let dx = 0,
+      dz = 0
+    hurt = Math.max(0, hurt - dt * 5.7)
+    if (!hits.hidden && t > hitTextUntil) hits.hidden = true
+    punch = Math.max(0, 1 - (t - punchStart) / blows[combo].duration)
+    if (hitAt && t >= hitAt) contact()
+    guard = !!k.guard && !driving && !boarding && !trial && !height && !punch && !k.fire
+    if (guard && aiming()) lower()
+    if (!k.fire && !k.melee) waitForRelease = false
+    if (!waitForRelease) {
+      if ((k.fire || fireQueue > t) && !practice) attack(false)
+      else if (k.melee || queuedUntil > t) startBlow(false)
+    }
+    if (boarding > 0) {
+      p.x += (car.x - p.x) * Math.min(1, dt / boarding)
+      p.z += (car.z - p.z) * Math.min(1, dt / boarding)
+      boarding = Math.max(0, boarding - dt)
+      if (!boarding) {
+        driving = true
+        Object.assign(p, car)
+        controls.layout(true)
+        lastUI = 0
+        persist()
+      }
+      return
+    }
+    if (driving) {
+      const id = currentVehicle(),
+        spec = vehicles[id],
+        top = spec.top * (trial ? 1 : 1 - S.damage * 0.004),
+        before = speed
+      // Reduce full-lock sensitivity on fast straight roads, retaining low-speed lock and drift authority.
+      const highSpeed = clamp((Math.abs(speed) - 13) / 20, 0, 1)
+      const authority = spec.bike || k.brake ? 1 : 1 - highSpeed * 0.23
+      steer = steering(steer, k.x * authority, speed, spec.bike, dt, [0.73, 1.12, 1.57][S.steerRate])
+      if (k.y >= 0) revLock = 0
+      else if (speed > 0) revLock = 0.32
+      else revLock = Math.max(0, revLock - dt)
+      braking = k.brake || (k.y < 0 && speed >= 0) || (k.y > 0 && speed < 0)
+      throttle = !braking && !!k.y
+      const response = handling(
+        spec,
+        speed,
+        skid,
+        { x: steer, y: speed === 0 && revLock ? 0 : k.y, brake: k.brake },
+        top,
+        dt,
+        raining(S.weather, S.hour),
+      )
+      speed = response.speed
+      const accel = (speed - before) / dt
+      if (!spec.bike) springs.step(dt, accel, response.turn * speed, id === 4)
+      const nextYaw = wrap(p.yaw + (response.turn + spin) * dt)
+      spin *= Math.exp(-dt * 5.1)
+      if (nextYaw === p.yaw || !vehicleBlocked(p.x, p.z, nextYaw, id)) {
+        p.yaw = nextYaw
+        skid = response.slip
+      } else skid *= 0.65
+      sliding = response.sliding
+      dx = sin(p.yaw - skid) * speed
+      dz = -cos(p.yaw - skid) * speed
+      if (inside()) {
+        if (!k.looking && t - spinTime > 0.42) {
+          look *= Math.exp(-dt * 7)
+          tilt *= Math.exp(-dt * 7)
+        }
+        yaw = wrap(p.yaw + look)
+      } else if (!k.looking && !aiming() && t - spinTime > 0.97)
+        yaw = mixAngle(
+          yaw,
+          p.yaw - skid * 0.48 + response.turn * (0.046 + 0.049 * highSpeed),
+          1 - Math.exp(-dt * (sliding ? 6.1 : 8.7)),
+        )
+      walking = 0
+    } else {
+      const mag = Math.min(1, hypot(k.x, k.y))
+      const boxing = guard || punch > 0 || !!practice
+      if (boxing) p.yaw = faceRival()
+      walking = mag * (guard ? 0.328 : boxing ? 0.54 : aiming() ? 0.435 : k.run ? 1 : 0.63)
+      if (mag > 0.105) {
+        const a = yaw + Math.atan2(k.x, k.y),
