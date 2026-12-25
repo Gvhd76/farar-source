@@ -23,6 +23,8 @@ const { outputFiles } = await build({
   export * from './src/mehrad'
   export * from './src/networkRoads'
   export * from './src/streets'
+  export * from './src/home'
+  export * from './src/atlas'
   export * from './src/combat'
   export * from './src/physics'
   export * from './src/navigation'
@@ -79,6 +81,19 @@ const {
   newsroom,
   yieldToUnit,
   evade,
+  carStrikes,
+  knockPedestrian,
+  HIT_SPEED,
+  playerHome,
+  homeDoor,
+  homeRecipes,
+  atHome,
+  eatHome,
+  wearHome,
+  sleepHome,
+  homeMenu,
+  places,
+  landmarks,
   circleStep,
   evidence,
   siteOpen,
@@ -1564,4 +1579,77 @@ console.log('PASS explicit encounter, larger gang after defeat, escape and saved
   console.log(
     'PASS patrol vs crews at both home and street locations, no player targeting or free payout',
   )
+}
+{
+  // Car versus pedestrians: fast frames must not skip a walker, and hits knock them down.
+  const from = { x: 4, z: 0 },
+    to = { x: 16, z: 0 },
+    yaw = Math.PI / 2
+  assert.equal(HIT_SPEED, 2.2)
+  assert(carStrikes(from, to, yaw, 0, 9.8, 0.2))
+  assert(carStrikes(from, to, yaw, 0, 12.4, -0.3))
+  assert(!carStrikes(from, to, yaw, 0, 10, 3.4))
+  assert(!carStrikes(from, to, yaw, 0, 18.5, 0))
+  const walker = { x: 10, z: 0, role: 'walker', dead: false, hp: 52, max: 52, fall: 0 }
+  knockPedestrian(walker, yaw, 12)
+  assert(walker.dead && walker.hp === 0 && walker.fall === 0)
+  assert(walker.knockX > 0.99)
+  console.log('PASS swept car footprints hit pedestrians at speed, side walkers are untouched')
+}
+{
+  // Home: the door beside the start is reachable, inside actions heal, dress and sleep.
+  assert(landmarks.includes(playerHome))
+  assert(places.includes(playerHome))
+  assert(places.indexOf(playerHome) >= people.length)
+  assert(!staticGrid.blocked(homeDoor.x, homeDoor.z, 0.32))
+  assert(!staticGrid.blocked(playerHome.x, playerHome.z, 0.32))
+  assert(staticGrid.blocked(-19, 40, 0.32))
+  assert(atHome({ x: homeDoor.x + 1.4, z: homeDoor.z, yaw: 0 }))
+  assert(!atHome({ x: 10, z: 25 }))
+  const savedHealth = S.health,
+    savedOutfit = S.outfit,
+    savedClothes = S.clothes.slice(),
+    savedHour = S.hour,
+    savedDay = S.day
+  S.health = 25
+  assert(eatHome(0).includes('جان'))
+  assert.equal(S.health, 100)
+  assert(eatHome(1).includes('کامل'))
+  assert.equal(S.health, 100)
+  S.health = 20
+  eatHome(2)
+  assert.equal(S.health, 40)
+  S.clothes = [0]
+  S.outfit = 0
+  wearHome(3)
+  assert.equal(S.outfit, 3)
+  assert(S.clothes.includes(3))
+  assert(wearHome(99) === '')
+  S.wanted = 4
+  S.health = 30
+  S.hour = 22
+  S.day = 3
+  sleepHome()
+  assert.equal(S.health, 100)
+  assert.equal(S.hour, 7)
+  assert.equal(S.day, 0)
+  assert.equal(S.wanted, 0)
+  const html = homeMenu((act, label) => '<button data-act="' + act + '">' + label + '</button>')
+  for (const action of ['house:eat:0', 'house:wear:1', 'house:sleep', 'house:save', 'house:exit'])
+    assert(html.includes(action), action)
+  assert(html.includes('خانهٔ امن'))
+  S.health = 25
+  S.outfit = 3
+  S.clothes = savedClothes
+  S.clothes = [...new Set([...S.clothes, 3])]
+  const round = restoreState(JSON.parse(JSON.stringify(S)))
+  assert.equal(round.health, 25)
+  assert.equal(round.outfit, 3)
+  assert(round.clothes.includes(3))
+  S.health = savedHealth
+  S.outfit = savedOutfit
+  S.clothes = savedClothes
+  S.hour = savedHour
+  S.day = savedDay
+  console.log('PASS safe-house door and map marker, food, wardrobe, sleep and save round-trip')
 }

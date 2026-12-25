@@ -53,6 +53,14 @@ export const territories = [
   },
 ]
 export const maskHome = { x: -10.8, z: -40, place: 'خانه و کارگاه نقاب', maskHome: true }
+// The protagonist's safe house, on the west pavement across from the start.
+export const playerHome = {
+  x: -11.5,
+  z: 40,
+  place: 'خانهٔ من',
+  home: true,
+  door: { x: -11.5, z: 40, sign: -1 },
+}
 export const landmarks = [
   { x: 0, z: -70, place: squares[0].place },
   { x: 40, z: -80, place: 'پل آبی' },
@@ -63,6 +71,7 @@ export const landmarks = [
   ...newsroom,
   ...territories,
   maskHome,
+  playerHome,
 ]
 export function deck(x, z) {
   if (Math.abs(z + 80) > 7.55 || x < 14 || x > 66) return 0

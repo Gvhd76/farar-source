@@ -15,7 +15,8 @@ import { places } from './atlas'
 import { newsroom } from './networkRoads'
 import { newsDesk } from './newsDesk'
 import { issue, assignment } from './report'
-import { sanctuaries, deck, slope } from './networkRoads'
+import { sanctuaries, deck, slope, playerHome } from './networkRoads'
+import { homeMenu, atHome, eatHome, wearHome, sleepHome } from './home'
 import { blows, insideRing, ring, mat } from './fighting'
 import { vehicles, parking } from './vehicles.js'
 import { showroom } from './showroom'
@@ -48,7 +49,7 @@ import { environment, buildCity } from './city'
 import { inputs, drawMap } from './controls'
 import { commerce } from './market'
 import { party } from './network'
-import { streets } from './streets'
+import { streets, marker } from './streets'
 import { tone, drive, mechanism, crunch } from './audio'
 const { sin, cos, hypot, PI } = Math
 const approach = (a, b, step) => a + clamp(b - a, -step, step)
@@ -80,6 +81,10 @@ export async function createGame(ui) {
     sky = environment(scene, camera, renderer),
     life = streets(scene, city.solid),
     online = party(scene, collision)
+  const homeMark = marker('خ', '#7cf0b0')
+  homeMark.position.set(playerHome.x, 5.15, playerHome.z)
+  homeMark.scale.setScalar(1.32)
+  scene.add(homeMark)
   const paintSpeech = speechLayer(hud)
   const { modal, close, btn } = ui
   const p = { x: S.x, z: S.z, yaw: S.heading },
@@ -173,6 +178,7 @@ export async function createGame(ui) {
     gear = 'N'
   }
   let trial = null,
+    inHouse = false,
     sliding = false
   let practice = null,
     combo = 0,
@@ -576,6 +582,7 @@ export async function createGame(ui) {
   }
   async function enter() {
     const firstFrame = !car
+    inHouse = false
     settings()
     redress()
     if (!car) {
@@ -617,6 +624,7 @@ export async function createGame(ui) {
     }
   }
   function resume() {
+    inHouse = false
     if (contextLost) {
       modal(
         'gpu',
@@ -865,6 +873,7 @@ export async function createGame(ui) {
     }
   }
   function injure(amount) {
+    if (inHouse) return
     hurt = 1
     if (practice) {
       practice.hp = Math.max(0, practice.hp - amount)
@@ -1034,6 +1043,44 @@ export async function createGame(ui) {
     if (trial || practice || boarding || unsafe()) return ''
     return assignment(S.report, nearDesk(), atWall(), driving, isBike(S.vehicle), speed)
   }
+  function houseScreen(msg) {
+    modal('home', 'خانهٔ من', homeMenu(btn), 'cafe')
+    if (msg) toast(msg, 2200)
+  }
+  function openHouse() {
+    if (driving || boarding || trial || practice) return
+    inHouse = true
+    lower()
+    houseScreen()
+  }
+  function houseAct(a, b) {
+    if (!inHouse) return
+    switch (a) {
+      case 'eat':
+        houseScreen(eatHome(+b))
+        persist()
+        break
+      case 'wear':
+        redress()
+        houseScreen(wearHome(+b))
+        persist()
+        break
+      case 'sleep':
+        speed = 0
+        endPursuit()
+        houseScreen(sleepHome())
+        persist()
+        break
+      case 'save':
+        persist()
+        toast('بازی ذخیره شد', 2000)
+        break
+      case 'exit':
+        close()
+        toast('از خانه بیرون اومدی')
+        break
+    }
+  }
   function stopLens() {
     if (!news.active) return
     news.lens(false)
@@ -1088,7 +1135,7 @@ export async function createGame(ui) {
     persist()
     reportWindow()
   }
-  function act(action, a) {
+  function act(action, a, b) {
     if (news.active) {
       if (action === 'shutter' || action === 'use') shutter()
       else if (action === 'endLens') stopLens()
@@ -1288,8 +1335,11 @@ export async function createGame(ui) {
       case 'map':
         map()
         break
+      case 'house':
+        return houseAct(a, b)
       case 'use':
         if (boarding > 0) return
+        if (!driving && atHome(p)) return openHouse()
         if (cases.nearby(driving)) return cases.use(driving, speed)
         if (reportAction()) {
           if (S.report.step === 1) return stopForReport()
@@ -1402,7 +1452,7 @@ export async function createGame(ui) {
     )
   }
   function chase(dt) {
-    if (!wanted) return
+    if (!wanted || inHouse) return
     const rank = pursuitLevel(wanted)
     if (t >= scanAt) {
       channel.scan(p, t, police, battle.foes, policeSees, wanted)
@@ -1474,6 +1524,18 @@ export async function createGame(ui) {
         toast('از تعقیب پلیس خارج شدی')
       }
     }
+  }
+  // Running over a pedestrian uses the same heat and police reaction as other violence.
+  function ranOver(victim, id, force) {
+    if (trial || practice) return
+    const strength = clamp(force / 26, 0.2, 0.86)
+    shake = Math.max(shake, strength * 0.7)
+    crunch(strength)
+    speed *= 0.74
+    life.frighten(p, 4.4)
+    if (!wanted || t - heat > 1.6) heatUp()
+    toast('زیر گرفتی! رهگذر زمین خورد • تحت تعقیب', 2100)
+    persist()
   }
   function collision(x, z) {
     if (practice) return !insideRing(x, z) || Math.hypot(practice.foe.x - x, practice.foe.z - z) < 0.88
@@ -2176,6 +2238,12 @@ export async function createGame(ui) {
       put(use, icon('Sun') + ' گفت‌وگو با مهراد')
       return
     }
+    if (!driving && !boarding && !trial && atHome(p)) {
+      use.hidden = false
+      use.classList.remove('steal')
+      put(use, icon('House') + ' ورود به خانه')
+      return
+    }
     use.hidden = driving || (!nearCar && lookAtNpc === -1) || boarding > 0
     const steal = nearCar && nearCar !== car && !isBike(nearCar.id) && lookAtNpc < 0
     use.classList.toggle('steal', !!steal)
@@ -2228,6 +2296,8 @@ export async function createGame(ui) {
       police,
       speed,
       !!trial?.race,
+      currentVehicle(),
+      ranOver,
     )
     if (!practice && !trial) {
       const was = S.circle.state

@@ -85,6 +85,7 @@ export function atlas(c, large) {
 export function placesLayer(dot, large) {
   places.forEach((p, i) => {
     if (p.maskHome) return dot(p, large ? 8 : 4.15, '#ff577b', large ? num(i + 1) : 'ن')
+    if (p.home) return dot(p, large ? 8 : 4.2, '#7cf0b0', large ? num(i + 1) : 'خ')
     if (territories.includes(p)) return dot(p, large ? 10 : 4.7, p.color, large ? num(i + 1) : p.symbol)
     const local = i >= people.length
     const news = newsroom.indexOf(p)
