@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { form, lock } from './portraits'
+import { crown } from './crown'
+import { lock } from './portraits'
 const { sin, cos, PI, abs, exp } = Math
 const portraits = new Map()
 // Paint only the diffuse layer. Nose, lips, eye sockets, cheek planes and jaw are geometry.
@@ -387,20 +388,7 @@ export function cinemaHead(chest, b, id, skin, hair, accent, role) {
   if (shade || id === 5 || role === 'maker') b.box(gold, 0, 1.747, -0.19, 0.056, 0.006, 0.007)
   if (shade) b.box(gold, 0, 1.763, -0.19, 0.056, 0.005, 0.006)
   const long = id === 4 || id === 5
-  form(
-    b,
-    hair,
-    [
-      [long ? 1.513 : 1.6, 0.129, 0.012, 0.142, 0, 0.042],
-      [1.706, 0.156, 0.033, 0.178],
-      [1.801, 0.16, 0.118, 0.18],
-      [1.85, 0.158, 0.191, 0.163],
-      [1.917, 0.118, 0.165, 0.129],
-      [1.949, 0.025, 0.021, 0.05],
-    ],
-    24,
-    true,
-  )
+  crown(b, id, hair, shine, long, role)
   if (id === 3) {
     b.ball(hair, -0.034, 1.92, 0.109, 0.213, 0.178, 0.217)
     b.part('round', gold, -0.044, 1.919, 0.177, 0.129, 0.031, 0.127, 1.19)

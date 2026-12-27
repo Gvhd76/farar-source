@@ -257,6 +257,10 @@ export function restoreState(data) {
     quality: integer(raw.quality, 2, 1),
     driveView: integer(raw.driveView, 3),
     steerRate: integer(raw.steerRate, 2, 1),
+    autoFire: raw.autoFire !== false,
+    stabilizer: raw.stabilizer === true,
+    shakeLevel: integer(raw.shakeLevel, 2, 1),
+    lookRate: integer(raw.lookRate, 2, 1),
     aimRate: integer(raw.aimRate, 2, 1),
     sound: raw.sound !== false,
     music: raw.music !== false,
@@ -303,7 +307,7 @@ function loadGame() {
     } catch {}
   }
 }
-export const state = restoreState(loadGame())
+export const state = restoreState(loadGame() ?? { vehicle: 11, owned: [0, 11], hour: 17.6 })
 let warned = false
 export function save() {
   try {

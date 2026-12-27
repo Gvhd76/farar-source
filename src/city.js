@@ -1,3 +1,6 @@
+import { mountainMaterial } from './surfaces'
+import { skydome } from './sky'
+import { streetLight, windowGlow } from './streetLight'
 import { maskHouse } from './maskHouse'
 import { homeHouse } from './homeHouse'
 import { streetHour } from './shared'
@@ -77,6 +80,7 @@ export function tree(b, x, z, h = 5) {
   b.box(0x95856d, x, 0.055, z, 1.38, 0.078, 1.41)
   b.box(0x7f6d57, x, 0.095, z, 1.19, 0.031, 1.19)
   b.part('taper', 0x654333, x, h * 0.26, z, 0.43, h * 0.52, 0.42)
+  const leafStart = b.pos.length
   // Low branches and small foliage clusters share the street mesh.
   for (const s of [-1, 1]) {
     b.box(0x72523b, x + 0.24 * s, h * 0.402, z + 0.095 * s, 0.156, h * 0.27, 0.15, 0.25, 0, -0.7 * s)
@@ -105,8 +109,16 @@ export function tree(b, x, z, h = 5) {
   b.ball(pick([0x477f48, 0x57943c, 0x37804c]), x, h * 0.72, z, h * 0.67, h * 0.74, h * 0.61)
   b.ball(pick([0x97b445, 0x6daa4b, 0x92be61]), x - 0.45, h * 0.9, z + 0.25, h * 0.51, h * 0.58, h * 0.52)
   b.ball(0x619339, x - 0.918, h * 0.65, z - 0.206, h * 0.463, h * 0.467, h * 0.531)
-  b.ball(0xa4b735, x + 0.691, h * 0.73, z + 0.71, h * 0.376, h * 0.379, h * 0.465)
+  b.ball(0x99b342, x + 0.691, h * 0.73, z + 0.71, h * 0.376, h * 0.379, h * 0.465)
   b.ball(0x779b43, x + 0.76, h * 0.73, z - 0.61, h * 0.406, h * 0.49, h * 0.46)
+  // Dappled colours and a cooler, occluded underside baked into each canopy.
+  for (let i = leafStart; i < b.pos.length; i += 3) {
+    const layer = clamp(b.pos[i + 1] / h, 0, 1)
+    const gain = 0.49 + layer * 0.67 + 0.23 * b.nor[i + 1]
+    b.rgb[i] *= gain * 0.94
+    b.rgb[i + 1] *= gain
+    b.rgb[i + 2] = b.rgb[i + 2] * gain + 0.015
+  }
 }
 function lamp(b, x, z, s) {
   // Tricolour street banners with a stitched gold motif.
@@ -213,7 +225,9 @@ function apartment(b, group, x, width, floors, shop, slim) {
           )
         }
         sidePane(ink, 0.035, 1.05, 0.885)
+        const corner = b.pos.length / 3
         sidePane(glass, 0.08, 0.96, 0.775)
+        if ((f + j + Math.round(x)) % 2 === 0) windowGlow(b, corner, 95)
         sidePane(frame, 0.17, 0.0475, 0.825)
         b.box(concrete, sideX + side * 0.14, y - 0.94, zz, 0.32, 0.115, 2.34)
       }
@@ -227,7 +241,16 @@ function apartment(b, group, x, width, floors, shop, slim) {
     for (let col = 0; col < n; col++) {
       let xx = x + width * ((col + 0.5) / n - 0.5)
       pane(ink, xx, y, 0.059, 2.38, 1.84, 0.163)
+      const windowStart = b.pos.length / 3
       pane(pick([glass, 0x607a88, 0x86979b, 0x4f676e, 0xf6c783]), xx, y, 0.173, 2.14, 1.65, 0.105)
+      const litRoom = Math.abs(
+        Math.sin(xx * 13.7 + row * 5.1 + group.position.x * 2.9 + group.position.z),
+      )
+      if (litRoom < 0.67) windowGlow(b, windowStart, 75 + 135 * litRoom)
+      for (let q = 0; q < 2; q++) {
+        const start = (windowStart + q) * 3
+        for (let k = 0; k < 3; k++) b.rgb[start + k] *= 0.62
+      }
       pane(0x344354, xx, y + 0.767, 0.261, 2.17, 0.155, 0.13)
       pane(0x97abae, xx + 0.447, y - 0.595, 0.262, 1.171, 0.227, 0.072)
       pane(frame, xx - 0.16, y, 0.233, 0.08, 1.74, 0.073)
@@ -305,7 +328,9 @@ function apartment(b, group, x, width, floors, shop, slim) {
   for (let s of [-1, 1]) {
     const pane = width / 2 - 1.63
     b.box(ink, x + s * (pane / 2 + 1.53), 1.56, 0, pane, 3.17, 0.23)
+    const glassStart = b.pos.length / 3
     b.box(glass, x + s * (pane / 2 + 1.53), 1.64, 0.127, pane - 0.34, 2.43, 0.14)
+    windowGlow(b, glassStart, shop ? 78 : 35)
     b.box(0x93afbb, x + s * (pane / 2 + 1.53), 2.52, 0.221, pane - 0.34, 0.27, 0.11)
     b.box(frame, x + s * (width / 2 - 0.186), 1.646, 0.015, 0.384, 3.52, 0.73)
     for (const dx of [-0.65, 0.12]) {
@@ -355,6 +380,7 @@ function apartment(b, group, x, width, floors, shop, slim) {
 }
 export function buildCity(scene, plaza = false) {
   seed = 411
+  const lighting = streetLight(scene)
   const solid = [],
     detail = [],
     base = []
@@ -419,13 +445,21 @@ export function buildCity(scene, plaza = false) {
       g.fillRect(x, y, 1, 1)
     }
   const tex = new T.CanvasTexture(c)
+  tex.anisotropy = 2
   tex.colorSpace = T.SRGBColorSpace
   tex.wrapS = tex.wrapT = T.RepeatWrapping
   tex.repeat.set(65, 65)
-  const ground = new T.Mesh(
-    new T.PlaneGeometry(575, 575),
-    new T.MeshPhongMaterial({ map: tex, specular: 0x060607, shininess: 18 }),
-  )
+  lighting.asphalt.map = tex
+  const ground = new T.Mesh(new T.PlaneGeometry(575, 575), lighting.asphalt)
+  // The surface spans the whole viewport. Draw it behind the opaque blocks so depth rejection
+  // can skip pixels under pavements and buildings. Keep one grain and one lamp atlas across tiers.
+  ground.renderOrder = 90
+  const roadLite = new T.MeshLambertMaterial({ map: tex })
+  roadLite.color = lighting.asphalt.color
+  roadLite.onBeforeCompile = lighting.asphalt.onBeforeCompile
+  scene.userData.selectPaving = (quality) => {
+    ground.material = quality === 0 ? roadLite : lighting.asphalt
+  }
   ground.rotation.x = -half
   ground.position.y = -0.018
   ground.receiveShadow = true
@@ -488,7 +522,7 @@ export function buildCity(scene, plaza = false) {
     }
   }
   landmarks3d(scene, rect, sign)
-  lines.finish(scene, undefined, false)
+  lines.finish(scene, lighting.paving, false).receiveShadow = true
   lights.finish(scene)
   for (let cx = -200; cx <= 200; cx += 80)
     for (let cz = -200; cz <= 200; cz += 80) {
@@ -501,6 +535,8 @@ export function buildCity(scene, plaza = false) {
         if (bySquare(x, z, 17) || (x > 13 && x < 67 && Math.abs(z + 80) < 10)) return
         const start = b.idx.length
         tree(b, x, z, h)
+        lighting.stamp(x, z, 1.55, 1.55, 0.52)
+        lighting.stamp(x + 0.61, z + 0.78, h * 0.56, h * 0.47, 0.28)
         objects.push({ x, z, crown: h * 0.35, radius: h * 0.36, start, end: b.idx.length })
         rect(x, z, 0.58, 0.58, 2.8)
       }
@@ -526,6 +562,8 @@ export function buildCity(scene, plaza = false) {
           }
           const start = b.idx.length
           lamp(b, cx - s * 31.49, cz + 3, s)
+          lighting.stamp(cx - s * 31.49, cz + 3, 1.22, 1.22, 0.55)
+          lighting.stamp(cx - s * 33.25, cz + 3, 9.3, 10.6, 0.89, 1)
           objects.push({ x: cx - s * 31.49, z: cz + 3, start, end: b.idx.length })
           rect(cx - s * 31.49, cz + 3, 0.32, 0.32, 2.9)
           const light = new T.Sprite(lit)
@@ -553,6 +591,7 @@ export function buildCity(scene, plaza = false) {
               b.box(ink, bx - s * 0.173, 0.804, bz + 0.958 * j, 0.12, 0.87, 0.113)
             }
             rect(bx + 0.14 * s, bz, 0.68, 2.53, 1.2)
+            lighting.stamp(bx + 0.14 * s, bz, 1.22, 2.38, 0.67)
           }
           for (let i = 0; i < 3; i++) {
             b.box(0xcfc5ae, cx - s * 31.32, 0.236, cz - 1.42 - i * 1.36, 1.32, 0.438, 1.38)
@@ -587,6 +626,26 @@ export function buildCity(scene, plaza = false) {
               const npc = !face && people.find((p) => Math.abs(p.x - px) < 5 && Math.abs(p.z - pz) < 9)
               if ((gas || park) && !npc) continue
               const floors = park || gas ? 1 : 1 + Math.floor(rand() * 4)
+              const buildingX = px - (face ? 0 : s * 0.28),
+                buildingZ = pz - (face ? s * 0.28 : 0)
+              lighting.stamp(buildingX, buildingZ, face ? width : 4.7, face ? 4.7 : width, 0.48)
+              // Small-radius occlusion at each building return onto the pavement.
+              for (const side of [-0.49, 0.49])
+                lighting.stamp(
+                  buildingX + (face ? side * width : 0),
+                  buildingZ + (face ? 0 : side * width),
+                  2.65,
+                  2.65,
+                  0.55,
+                )
+              lighting.stamp(
+                px - (face ? 0 : s * 1.6),
+                pz - (face ? s * 1.6 : 0),
+                face ? 7 : 4.4,
+                face ? 4.4 : 7,
+                npc ? 0.86 : 0.33,
+                1,
+              )
               if (!face && px === -13 && pz === -40) {
                 maskHouse(chunk, group, sign, rect, (x, y, z) => {
                   const light = new T.Sprite(lit)
@@ -618,7 +677,7 @@ export function buildCity(scene, plaza = false) {
                 )
             }
             if (chunk.pos.length) {
-              chunk.finish(group)
+              lighting.finishFacade(chunk, group)
               scene.add(group)
               detail.push({ x, z, group })
             }
@@ -659,7 +718,8 @@ export function buildCity(scene, plaza = false) {
           rect(cx, cz, 30, 36, 6)
         }
       }
-      const m = b.finish(scene)
+      const m = b.finish(scene, lighting.paving)
+      m.receiveShadow = true
       for (const o of objects) {
         o.mesh = m
         o.original = m.geometry.index.array.slice(o.start, o.end)
@@ -688,6 +748,7 @@ export function buildCity(scene, plaza = false) {
   const ridgeBase = Math.ceil(Math.SQRT2 * LIMIT) + 22
   // Layered ridgelines with per-face light and broken snow caps.
   skyline.finish(scene, undefined, false)
+  const granite = mountainMaterial(scene)
   for (let layer = 0; layer < 2; layer++) {
     const ring = [],
       verts = [],
@@ -722,7 +783,19 @@ export function buildCity(scene, plaza = false) {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(cols, 3))
-    const ridge = new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true }))
+    geo.computeVertexNormals()
+    const uv = []
+    for (let i = 0; i < verts.length; i += 9) {
+      const theta = Math.atan2(verts[i], verts[i + 2])
+      for (let j = i; j < i + 9; j += 3) {
+        let angle = Math.atan2(verts[j], verts[j + 2])
+        if (angle - theta > PI) angle -= 2 * PI
+        if (angle - theta < -PI) angle += 2 * PI
+        uv.push((angle * 27) / PI, verts[j + 1] / 51)
+      }
+    }
+    geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    const ridge = new T.Mesh(geo, granite)
     ridge.name = 'mountain-ridge'
     scene.add(ridge)
   }
@@ -752,47 +825,37 @@ export function environment(scene, camera, renderer, plaza = false) {
   const sun = new T.DirectionalLight(0xffdfac, 2.14)
   const hemi = new T.HemisphereLight(0xcce8ff, 0xe1b298, 1.64)
   scene.add(sun, sun.target, hemi)
+  sun.layers.enable(6)
+  hemi.layers.enable(6)
   Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 175 })
   sun.shadow.mapSize.set(1024, 1024)
   sun.shadow.normalBias = 0.045
   sun.shadow.bias = -0.00034
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFShadowMap
+  renderer.shadowMap.type = T.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate = false
-  const uniforms = {
-    strength: { value: 1 },
-    top: { value: new T.Color() },
-    horizon: { value: new T.Color() },
-    solar: { value: new T.Vector3(-0.25, 0.25, -1).normalize() },
+  const sky = skydome(scene)
+  const drops = new Float32Array(900 * 6)
+  for (let i = 0; i < drops.length; i += 6) {
+    drops[i] = rand() * 28 - 14
+    drops[i + 1] = rand() * 28 - 14
+    drops[i + 2] = rand() * 28 - 14
+    drops[i + 3] = drops[i] - 0.033
+    drops[i + 4] = drops[i + 1] + 0.16
+    drops[i + 5] = drops[i + 2] + 0.012
   }
-  const sky = new T.Mesh(
-    new T.SphereGeometry(490, 32, 12),
-    new T.ShaderMaterial({
-      side: T.BackSide,
-      depthWrite: false,
-      uniforms,
-      vertexShader:
-        'varying vec3 v; void main(){v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:
-        'varying vec3 v; uniform vec3 top,horizon,solar;uniform float strength;void main(){vec3 d=normalize(v);float glow=max(0.,dot(d,solar));vec3 color=mix(horizon,top,smoothstep(-.04,.47,d.y));float clouds=smoothstep(.57,.86,sin(22.*d.x+6.*d.z+sin(93.*d.y))*.18+sin(52.*d.y+2.*d.x)*.46+sin(95.*d.y+12.*d.z)*.26+.2);color=mix(color,mix(horizon,vec3(1.),.5),clouds*strength*.39*smoothstep(.05,.23,d.y));color+=strength*vec3(1.,.51,.18)*(.5*pow(glow,16.)+2.*pow(glow,1200.));gl_FragColor=vec4(color,1.);\n#include <colorspace_fragment>\n}',
-    }),
-  )
-  scene.add(sky)
-  const drops = new Float32Array(2700)
-  for (let i = 0; i < drops.length; i++) drops[i] = rand() * 28 - 14
   const rainGeo = new T.BufferGeometry()
-  rainGeo.setAttribute('position', new T.BufferAttribute(drops, 3))
-  const rain = new T.Points(
+  rainGeo.setAttribute('position', new T.BufferAttribute(drops, 3).setUsage(T.DynamicDrawUsage))
+  const rain = new T.LineSegments(
     rainGeo,
-    new T.PointsMaterial({ color: 0xcaeaff, size: 0.066, transparent: true, opacity: 0.67 }),
+    new T.LineBasicMaterial({ color: 0xb5dcff, depthWrite: false, transparent: true, opacity: 0.31 }),
   )
   scene.add(rain)
   scene.fog = new T.FogExp2(0xffe6c6, 0.0044)
-  const warm = new T.Color(0xffae6c),
-    night = new T.Color(0x242c53),
-    top = new T.Color(0x087fc1),
-    horizon = new T.Color(0xffce98),
-    grey = new T.Color(0x839bb3)
+  const warm = new T.Color(0xffa45b),
+    moonlight = new T.Color(0xa6c9ff),
+    groundDay = new T.Color(0xf0c4ae),
+    groundNight = new T.Color(0xc08982)
   let last = -1,
     shadowTime = -1,
     shadowX = NaN,
@@ -804,27 +867,33 @@ export function environment(scene, camera, renderer, plaza = false) {
       light = clamp(0.65 + Math.cos(((hour - 12) * PI) / 12) * 1.44, 0.05, 1)
     const dusk = clamp(1 - Math.abs(Math.abs(hour - 12) - 5.9) * 0.58, 0, 1)
     const wet = !plaza && raining(S.weather, S.hour)
-    uniforms.strength.value = wet ? 0 : light
-    uniforms.top.value
-      .copy(night)
-      .lerp(top, light)
-      .lerp(grey, wet ? 0.6 : 0)
-    uniforms.horizon.value
-      .copy(night)
-      .lerp(horizon, light)
-      .lerp(warm, dusk * 0.8)
-      .lerp(grey, wet ? 0.54 : 0)
-    uniforms.solar.value.set(-0.25, 0.09 + light * 0.26 - dusk * 0.225, -1).normalize()
-    scene.fog.color.copy(uniforms.horizon.value)
-    scene.fog.density = wet ? 0.008 : 0.0034
-    hemi.intensity = 1.04 + light * 0.69
-    hemi.color.set(0x8597eb).lerp(cold, light)
-    sun.intensity = wet ? 0.44 : light * 2.39 + 0.35
-    sun.color.set(0xffedca).lerp(warm, dusk)
-    sky.position.copy(camera.position)
+    if (scene.userData.streetNight)
+      scene.userData.streetNight.value = Math.max(
+        wet ? 0.34 : 0,
+        1 - T.MathUtils.smoothstep(light, 0.04, 0.99),
+      )
+    sky(camera, light, dusk, wet, t, S.quality === 0)
+    hemi.intensity = 1.09 + light * 0.85
+    hemi.color.set(0x899ff8).lerp(cold, light)
+    hemi.groundColor.copy(groundNight).lerp(groundDay, light)
+    sun.intensity = (light * 2.35 + 0.43 + 1.15 * dusk) * (wet ? 0.36 : 1)
+    sun.color
+      .set(0xffefce)
+      .lerp(warm, dusk)
+      .lerp(moonlight, 1 - T.MathUtils.smoothstep(light, 0.04, 0.55))
     const sx = Math.round(pos.x / 6) * 6,
       sz = Math.round(pos.z / 6) * 6
-    sun.position.set(sx - 30, 47, sz - 47)
+    const air = scene.userData.air
+    if (air) {
+      air.sun.value.set(-0.31, 0.118 + (0.59 * light + 0.123 * (1 - light)) * (1 - dusk), -1).normalize()
+      air.light.value = light
+      air.dusk.value = dusk
+      air.samples.value = plaza ? 2 : [2, 4, 7][S.quality]
+      sun.position.copy(air.sun.value).multiplyScalar(76)
+      sun.position.x += sx
+      sun.position.z += sz
+    } else sun.position.set(sx - 18, 54 - 41 * dusk, sz - 52)
+    if (scene.userData.road) scene.userData.road.wet.value = wet ? 1 : 0
     sun.target.position.set(sx, 0, sz)
     sun.castShadow = S.quality > 0
     if (
@@ -832,6 +901,7 @@ export function environment(scene, camera, renderer, plaza = false) {
       (S.quality > 0 &&
         (shadowX !== sx || shadowZ !== sz || t - shadowTime > (S.quality === 2 ? 0.052 : 0.13)))
     ) {
+      if (S.quality !== last) scene.userData.selectPaving?.(S.quality)
       shadowX = sx
       shadowZ = sz
       last = S.quality
@@ -841,11 +911,17 @@ export function environment(scene, camera, renderer, plaza = false) {
     rain.visible = wet
     if (wet) {
       rain.position.copy(camera.position)
-      for (let i = 1; i < drops.length; i += 3) {
+      const count = S.quality === 0 ? 300 : S.quality === 1 ? 600 : 900
+      rainGeo.setDrawRange(0, count * 2)
+      for (let i = 1; i < count * 6; i += 6) {
         drops[i] -= 16 * dt
         if (drops[i] < -14) drops[i] += 28
+        drops[i + 3] = drops[i] + 0.148 + 0.017 * (i % 7)
       }
-      rainGeo.attributes.position.needsUpdate = true
+      const positions = rainGeo.attributes.position
+      positions.clearUpdateRanges()
+      positions.addUpdateRange(0, count * 6)
+      positions.needsUpdate = true
     }
     return hour
   }

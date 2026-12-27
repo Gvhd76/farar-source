@@ -135,7 +135,8 @@ export function party(scene, blocked) {
       player.z,
       player.yaw,
       S.avatar,
-      inCar ? id : -1,
+      // Older relays only accept 0..10. Represent the Peykan as a blue sedan to peers.
+      inCar ? (id === 11 ? 0 : id) : -1,
       S.outfit,
       clamp(walk, 0, 1),
       S.theft?.paint ?? S.colors[id],

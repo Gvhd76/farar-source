@@ -23,6 +23,16 @@ try {
       }
     }
   })
+  if (process.env.BUILD) {
+    const base = process.env.URL
+    await p.route('**/*', (route) => {
+      const target = route.request().url()
+      const name = target.slice(base.length) || 'index.html'
+      return target.startsWith(base) && /^[\w.-]+$/.test(name)
+        ? route.fulfill({ path: process.env.BUILD + name })
+        : route.abort()
+    })
+  }
   await p.goto(process.env.URL || 'http://localhost:3000/')
   await p.tap('#start')
   await p.waitForSelector('#stick')
@@ -46,7 +56,14 @@ try {
           window.draws = 0
           a = t
         }
-        return [m.sort((a, b) => a - b)[15], d.sort((a, b) => a - b)[15], m[27]]
+        const canvas = document.querySelector('#world')
+        return [
+          m.sort((a, b) => a - b)[15],
+          d.sort((a, b) => a - b)[15],
+          m[27],
+          canvas.width,
+          canvas.height,
+        ]
       }),
     )
     await p.screenshot({ path: (process.env.SHOTS || '../scratch/v118/') + stage + '.jpg' })

@@ -40,7 +40,7 @@ try {
     })
   }
   const up = () => touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await p.goto('http://127.0.0.1:3000/')
+  await p.goto(process.env.URL || 'http://127.0.0.1:3000/')
   await p.evaluate(
     () =>
       (localStorage.farar1 = JSON.stringify({

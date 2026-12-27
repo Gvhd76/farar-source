@@ -1,6 +1,6 @@
 {
   "name": "farar",
-  "version": "1.19.3",
+  "version": "1.20.1",
   "description": "فرار از واقعیت",
   "main": "server.js",
   "scripts": {
@@ -48,7 +48,12 @@
     "bench": "node bench118.mjs",
     "portrait": "node portrait119.mjs",
     "neighborhood": "node scenes119.mjs",
-    "samples": "node tools/build-samples.mjs"
+    "samples": "node tools/build-samples.mjs",
+    "qa:mobile": "node qa120.mjs",
+    "hair": "node hair120.mjs",
+    "lighting": "node lighting120.mjs",
+    "combat-test": "node combat120.mjs",
+    "road": "node road121.mjs"
   },
   "type": "module",
   "dependencies": {

@@ -97,8 +97,18 @@ export const vehicles = [
     brake: 19,
     bike: true,
   },
+  {
+    name: 'پیکان کلاسیک',
+    price: 0,
+    paint: 1,
+    size: [1.65, 4.27],
+    top: 26,
+    acc: 8.6,
+    turn: 2.01,
+    brake: 13,
+  },
 ]
 export const isBike = (id) => !!vehicles[id]?.bike
-export const carList = [7, 8, 0, 4, 2, 1, 3]
+export const carList = [11, 7, 8, 0, 4, 2, 1, 3]
 export const bikeList = [9, 10, 5, 6]
-export const parking = [7, 4, 0, 9, 8, 10, 2, 3, 7, 5, 8, 1, 4, 6, 0, 10, 7, 8, 9, 2]
+export const parking = [7, 4, 0, 9, 8, 10, 2, 3, 11, 5, 8, 1, 4, 6, 0, 10, 7, 8, 9, 2]

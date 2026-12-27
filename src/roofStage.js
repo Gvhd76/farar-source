@@ -343,29 +343,44 @@ export function stage(host, self) {
       .normalize()
       .toArray()
   }
+  // Server-confirmed shots only. Each slot is reused on the next event.
+  const from = new T.Vector3(),
+    to = new T.Vector3()
   function trace(shot, actor) {
-    const from = new T.Vector3()
-    actor.mesh.userData.tip?.getWorldPosition(from)
-    const to = new T.Vector3(...shot.end),
-      color = actor.mine ? 0xffe387 : 0xff6a4c
-    const line = new T.Mesh(
-      new T.BoxGeometry(0.019, 0.019, from.distanceTo(to)),
-      new T.MeshBasicMaterial({ color, transparent: true }),
-    )
+    if (!actor.mesh.userData.tip) return
+    actor.mesh.userData.tip.getWorldPosition(from)
+    to.fromArray(shot.end)
+    let slot = fx.find((v) => !v.blast.visible)
+    if (!slot && fx.length >= [4, 8, 12][S.quality])
+      slot = fx.reduce((a, b) => (a.born < b.born ? a : b))
+    if (!slot) {
+      const line = new T.Mesh(
+        new T.BoxGeometry(0.012, 0.012, 1),
+        new T.MeshBasicMaterial({ transparent: true, depthWrite: false }),
+      )
+      const blast = new T.Mesh(
+        new T.OctahedronGeometry(0.15),
+        new T.MeshBasicMaterial({ color: 0xffdd85 }),
+      )
+      const mark = new T.Mesh(
+        new T.IcosahedronGeometry(0.13),
+        new T.MeshBasicMaterial({ wireframe: true }),
+      )
+      slot = { line, blast, mark }
+      scene.add(line, blast, mark)
+      fx.push(slot)
+    }
+    const { line, blast, mark } = slot
+    slot.born = performance.now()
+    line.visible = shot.n % 2 === 0
+    blast.visible = mark.visible = true
+    line.material.color.setHex(actor.mine ? 0xffe387 : 0xff6a4c)
     line.position.lerpVectors(from, to, 0.5)
+    line.scale.z = from.distanceTo(to) * 0.49
     line.lookAt(to)
-    const blast = new T.Mesh(
-      new T.OctahedronGeometry(0.16),
-      new T.MeshBasicMaterial({ color: 0xffdd85 }),
-    )
     blast.position.copy(from)
-    const mark = new T.Mesh(
-      new T.IcosahedronGeometry(0.14),
-      new T.MeshBasicMaterial({ color: shot.guard ? 0x53e6ee : 0xffc742, wireframe: true }),
-    )
     mark.position.copy(to)
-    scene.add(line, blast, mark)
-    fx.push({ line, blast, mark, born: performance.now() })
+    mark.material.color.setHex(shot.guard ? 0x53e6ee : 0xffc742)
     gunSound(shot.gun, actor.mine ? 1 : 0.48)
   }
   function render(state, now, dt, yaw, pitch, lead, move) {
@@ -473,17 +488,11 @@ export function stage(host, self) {
     for (let i = fx.length - 1; i >= 0; i--) {
       const { line, blast, mark, born } = fx[i],
         age = (performance.now() - born) / 145
+      if (!blast.visible) continue
       blast.scale.setScalar(Math.max(0, 1 - age * 1.6))
       mark.scale.setScalar(1 + age * 1.6)
       line.material.opacity = 1 - age
-      if (age >= 1) {
-        for (const m of [line, blast, mark]) {
-          scene.remove(m)
-          m.material.dispose()
-          m.geometry.dispose()
-        }
-        fx.splice(i, 1)
-      }
+      if (age >= 1) line.visible = blast.visible = mark.visible = false
     }
     speech(camera, (id) => {
       const a = actors.get(id)

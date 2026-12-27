@@ -5,6 +5,34 @@ let ctx,
   loading = false,
   channels = {}
 const decoded = {}
+let voices = 0
+function meter(node) {
+  voices++
+  node.onended = () => {
+    voices--
+    node.disconnect()
+  }
+  return node
+}
+export function surfaceSound(type, distance = 0) {
+  const gain = 0.31 / (1 + 0.075 * distance)
+  if (type === 'brass') return tone(3740, 0.054, 0.034, 'sine', 2190)
+  if (type === 'glass') {
+    tone(2830, 0.12, gain * 0.45, 'sine', 1470)
+    burst(4100, 0.15, gain, 'highpass')
+  } else if (type === 'metal') {
+    tone(1350, 0.122, gain * 0.69, 'triangle', 930)
+    burst(3140, 0.064, gain, 'bandpass')
+  } else burst(type === 'soil' ? 391 : type === 'road' ? 972 : 1700, 0.126, gain, 'bandpass')
+}
+export function footfall(soft, run) {
+  burst(soft ? 477 : 1190, run ? 0.094 : 0.109, run ? 0.14 : 0.093, 'bandpass')
+  tone(soft ? 66 : 109, 0.079, run ? 0.095 : 0.063, 'triangle', 43)
+}
+export function breathe() {
+  burst(680, 0.39, 0.115, 'bandpass')
+}
+
 export function unlock() {
   if (!state.sound || !window.AudioContext) return
   if (!ctx) {
@@ -38,7 +66,7 @@ export function unlock() {
       beat++
     }, 285)
   }
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+  if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
   if (channels.motor || loading) return
   // The recorded sounds are fetched once, as raw PCM, so no mobile codec is needed.
   loading = true
@@ -82,8 +110,8 @@ export function unlock() {
     })
 }
 export function tone(freq = 470, duration = 0.095, vol = 0.16, type = 'sine', end = freq) {
-  if (!ctx || !state.sound) return
-  const o = ctx.createOscillator(),
+  if (!ctx || !state.sound || voices >= 24) return
+  const o = meter(ctx.createOscillator()),
     g = ctx.createGain(),
     t = ctx.currentTime
   o.type = type
@@ -154,13 +182,13 @@ export function drive(
 }
 let noise
 function burst(frequency, duration, volume, type) {
-  if (!ctx || !state.sound) return
+  if (!ctx || !state.sound || voices >= 24) return
   if (!noise) {
     noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.5), ctx.sampleRate)
     const data = noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
   }
-  const node = ctx.createBufferSource(),
+  const node = meter(ctx.createBufferSource()),
     filter = ctx.createBiquadFilter(),
     amp = ctx.createGain(),
     t = ctx.currentTime
@@ -174,10 +202,10 @@ function burst(frequency, duration, volume, type) {
   node.stop(t + duration)
 }
 export function gunSound(id, volume = 1) {
-  if (!ctx || !state.sound) return
+  if (!ctx || !state.sound || voices >= 24) return
   const pitch = [1, 1, 1, 1.28, 0.82, 0.73][id] || 1
   id = [0, 1, 2, 1, 1, 2][id] ?? 0
-  const shot = ctx.createBufferSource(),
+  const shot = meter(ctx.createBufferSource()),
     amp = ctx.createGain()
   shot.buffer = decoded[['pistol', 'rifle', 'shotgun'][id]]
   if (!shot.buffer) return

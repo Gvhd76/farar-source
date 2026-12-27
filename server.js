@@ -71,4 +71,4 @@ wss.on('connection', (ws, req) => {
   })
   ws.on('close', () => broadcast(null))
 })
-server.listen(Number(process.env.PORT) || 3000, '0.0.0.0')
+server.listen(Number(process.env.PORT) || 3000, process.env.FARAR_TEST ? '127.0.0.1' : '0.0.0.0')

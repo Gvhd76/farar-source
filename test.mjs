@@ -167,6 +167,12 @@ for (const ridge of ridges) {
     }
   }
 }
+assert(town.asphalt.roughnessMap?.isDataTexture)
+for (const r of ridges) {
+  assert(r.material.normalMap?.isDataTexture)
+  assert.equal(r.geometry.attributes.uv.count, r.geometry.attributes.position.count)
+}
+assert.equal(ridges[0].material.normalMap, ridges[1].material.normalMap)
 const staticGrid = collisions(town.solid, [], [])
 for (const flank of [-160, 160]) {
   for (const sign of [-1, 1]) {
@@ -220,14 +226,14 @@ for (let i = 0; i < 6; i++) {
   })
 }
 const ids = vehicles.map((v, i) => i)
-assert.equal(vehicles.length, 11)
+assert.equal(vehicles.length, 12)
 assert.equal(new Set(cars).size, vehicles.length)
 assert.deepEqual(
   [...carList, ...bikeList].sort((a, b) => a - b),
   ids,
 )
 assert.deepEqual(new Set(parking), new Set(ids))
-assert.equal(carList.length, 7)
+assert.equal(carList.length, 8)
 assert.equal(bikeList.length, 4)
 for (const [i, v] of vehicles.entries()) {
   assert.equal(isBike(i), bikeList.includes(i))
@@ -250,6 +256,22 @@ assert.deepEqual(
   [7, 8, 0, 4, 9, 10].map((i) => vehicles[i].price),
   [210000, 345000, 0, 165000, 275000, 155000],
 )
+{
+  const car = automobile(11, paints[1], false, true)
+  const coat = car.userData.chassis.children.find((m) => m.material?.clearcoat > 0)
+  assert(coat && coat.material.clearcoatRoughness < 0.25)
+  let triangles = 0
+  car.traverse((o) => {
+    if (o.geometry) triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3
+  })
+  assert(triangles > 10000)
+  assert.equal(restoreState({ vehicle: 11, owned: [0, 11] }).colors[11], 1)
+  assert.equal(restoreState({ vehicle: 0, owned: [0] }).vehicle, 0)
+  console.log(
+    'PASS blue Peykan, clearcoat, legacy selection, tiled roughness and normal maps, triangles',
+    triangles,
+  )
+}
 const upgraded = restoreState({
   owned: [0, 1, 4, 5, 6],
   vehicle: 4,
@@ -290,7 +312,7 @@ for (let i = 0; i < people.length; i++) {
 const start = S.wallet
 shop.act('buycar', 3)
 assert.equal(S.wallet, start)
-assert.equal(S.vehicle, 0)
+assert.equal(S.vehicle, 11)
 shop.act('job', 0)
 shop.update(2, people[5], false, 0)
 assert.equal(S.wallet, start + 65000)
@@ -329,7 +351,7 @@ assert.equal(S.colors[1], 3)
 S.health = 5
 shop.act('heal', 100)
 assert.equal(S.health, 100)
-assert.equal(cars.length, 11)
+assert.equal(cars.length, 12)
 console.log('PASS city access, models, jobs, timeout, inventory, commerce, custom paint, health')
 
 // A corrupt checkpoint must not throw, displace the player or clear their wallet.
@@ -1183,7 +1205,7 @@ console.log('PASS explicit encounter, larger gang after defeat, escape and saved
   assert.equal(swept(2, 0, [0], 0.01, 1.4), false)
   assert.equal(swept(0, -0.7, [0], 0.01, 1.4), false)
   assert(bladeAngle(0.5) > 1.5 && bladeAngle(0) === bladeAngle(1))
-  console.log('PASS cockpit saves, 11 instrument setups and forward and reverse wiper sweeps')
+  console.log('PASS cockpit saves, 12 instrument setups and forward and reverse wiper sweeps')
 }
 {
   assert(raining(0, 7.4) && raining(0, 20) && !raining(1, 20) && raining(2, 12) && !raining(0, 12))

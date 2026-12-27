@@ -1,3 +1,8 @@
+import { cinema } from './cinematic'
+import { pixelBudget, nextScale } from './resolution'
+import { footwork, nextBlow } from './boxing'
+import { footfall, breathe } from './audio'
+import { shotControl, dispersion } from './ballistics'
 import { story } from './story'
 import { speechLayer } from './speech'
 import { crew } from './room'
@@ -68,6 +73,9 @@ export async function createGame(ui) {
     powerPreference: 'high-performance',
     alpha: false,
   })
+  renderer.outputColorSpace = T.SRGBColorSpace
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.09
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(60, 1, 0.08, 740)
   const stage = $('#stage')
@@ -85,6 +93,7 @@ export async function createGame(ui) {
   homeMark.position.set(playerHome.x, 5.15, playerHome.z)
   homeMark.scale.setScalar(1.32)
   scene.add(homeMark)
+  const effects = cinema(renderer, scene)
   const paintSpeech = speechLayer(hud)
   const { modal, close, btn } = ui
   const p = { x: S.x, z: S.z, yaw: S.heading },
@@ -128,7 +137,9 @@ export async function createGame(ui) {
     feet = 0,
     cooldown = 0,
     boarding = 0,
-    renderScale = 1,
+    renderScale = Infinity,
+    budget = 1,
+    screenWidth = 0,
     frames = 0,
     windowStart = 0,
     lastUI = 0
@@ -148,7 +159,7 @@ export async function createGame(ui) {
         spinTime = t
         return
       }
-      const rate = aiming() ? [0.39, 0.66, 0.95][S.aimRate] : 1
+      const rate = aiming() ? [0.39, 0.66, 0.95][S.aimRate] : [0.72, 1, 1.34][S.lookRate]
       yaw = wrap(yaw + dx * rate)
       pitch = clamp(pitch + dy * rate, aiming() || news.active ? -0.56 : -0.07, 1.04)
       spinTime = t
@@ -166,7 +177,10 @@ export async function createGame(ui) {
     rpm = 0,
     drivingZoom = 0,
     aimZoom = 0,
-    kick = 0
+    boom = Infinity,
+    sideRoom = 1
+  const recoil = shotControl()
+  const spread = () => dispersion(arms[S.weapon], aimZoom, gait, height > 0.065, recoil.s.heat)
   let rearView = false
   const springs = suspension()
   function resetDrive() {
@@ -193,7 +207,17 @@ export async function createGame(ui) {
     hurt = 0,
     streak = 0,
     streakUntil = 0
-  const hits = $('#hits')
+  const hits = $('#hits'),
+    stamina = $('#stamina')
+  let boxer = footwork(),
+    dodge = 0,
+    duration = 0.315,
+    landing = 0,
+    turnLean = 0,
+    hitStop = 0,
+    guardWeight = 0
+  let lastEnergy = -1,
+    heavyImpact = false
   mat(scene)
   const canEquip = () => !practice && !trial && !boarding && (!driving || isBike(S.vehicle))
   let sights = false,
@@ -211,11 +235,16 @@ export async function createGame(ui) {
     condition = $('#condition')
   const magazine = $('#magazine')
   let reloadLeft = 0,
+    reloadTotal = 0,
+    reloadEmpty = false,
+    reloadClick = false,
     reloading = -1
   function refill() {
     if (reloadLeft || !carrying() || S.rounds[S.weapon] >= arms[S.weapon].capacity) return
     reloading = S.weapon
-    reloadLeft = arms[reloading].duration
+    reloadEmpty = !S.rounds[reloading] && reloading !== 2
+    reloadClick = false
+    reloadLeft = reloadTotal = arms[reloading].duration + (reloadEmpty ? 0.17 : 0)
     fireQueue = 0
     lastUI = 0
     mechanism(false)
@@ -224,18 +253,25 @@ export async function createGame(ui) {
     if (reloading !== S.weapon || !carrying() || punch > 0) reloadLeft = 0
     if (reloadLeft <= 0) return
     reloadLeft = Math.max(0, reloadLeft - dt)
+    if (!reloadClick && reloadLeft <= reloadTotal * 0.29) {
+      reloadClick = true
+      mechanism(true)
+    }
     if (!reloadLeft) {
       S.rounds[reloading] = refillCount(reloading, S.rounds[reloading])
-      if (S.rounds[reloading] < arms[reloading].capacity) reloadLeft = arms[reloading].duration
+      if (S.rounds[reloading] < arms[reloading].capacity) {
+        reloadLeft = reloadTotal = arms[reloading].duration
+        reloadClick = false
+      }
       lastUI = 0
-      mechanism(true)
+      if (reloadEmpty) mechanism(false)
       persist()
     }
   }
   function lower() {
     sights = false
     fireQueue = 0
-    kick = 0
+    recoil.zero()
     pitch = clamp(pitch, -0.07, 1.04)
     lastShot = -5
     lastUI = 0
@@ -320,7 +356,7 @@ export async function createGame(ui) {
     lastUI = 0
   })
   function settings() {
-    renderScale = [0.94, 1.25, 1.6][S.quality]
+    renderScale = Infinity
     resize()
   }
   function resize() {
@@ -332,8 +368,10 @@ export async function createGame(ui) {
     camera.aspect = width / height
     camera.fov = 60
     camera.updateProjectionMatrix()
-    const cap = [680000, 1090000, 1900000][S.quality]
-    const ratio = Math.min(Math.sqrt(cap / (width * height)), devicePixelRatio, renderScale)
+    screenWidth = width
+    budget = pixelBudget(S.quality, width, height, devicePixelRatio)
+    renderScale = Math.min(renderScale, budget)
+    const ratio = renderScale
     const buffer = renderer.domElement
     if (buffer.width === Math.floor(width * ratio) && buffer.height === Math.floor(height * ratio))
       return
@@ -657,11 +695,13 @@ export async function createGame(ui) {
     if (car) persist()
   }
   addEventListener('pagehide', pause)
+  addEventListener('pagehide', effects.reset)
   addEventListener('pageshow', (e) => {
     if (e.persisted && !$('#hud').hidden && $('#overlay').hidden) ui.show('pause')
   })
   renderer.domElement.addEventListener('webglcontextlost', (event) => {
     event.preventDefault()
+    effects.reset()
     contextLost = true
     pause()
     if (!$('#hud').hidden) resume()
@@ -717,6 +757,10 @@ export async function createGame(ui) {
     tone(990, 0.32, 0.35)
   }
   function resetCombo() {
+    boxer = footwork()
+    dodge = hitStop = guardWeight = landing = 0
+    heavyImpact = false
+    stamina.hidden = true
     guard = false
     punchStart = -1
     combo =
@@ -767,7 +811,7 @@ export async function createGame(ui) {
     $('#hud').classList.add('boxing')
     controls.layout(false)
     close()
-    feedback('سپر رو نگه دار تا دفاع کنی')
+    feedback('سپر + حرکت به طرفین برای جاخالی')
     hitTextUntil = t + 2.2
   }
   function finishSpar(result) {
@@ -796,7 +840,7 @@ export async function createGame(ui) {
     )
   }
   function startBlow(tapped) {
-    if (trial || driving || boarding || height > 0.12) return
+    if (trial || driving || boarding || height > 0.12 || boxer.s.slip > 0.06) return
     if (t < cooldown) {
       if (tapped && cooldown - t < 0.24) queuedUntil = cooldown + 0.1
       return
@@ -804,12 +848,20 @@ export async function createGame(ui) {
     if (aiming()) lower()
     fireQueue = 0
     guard = false
-    combo = t < followUntil ? (combo + 1) % 3 : 0
+    const input = controls.get()
+    combo = nextBlow(
+      input,
+      combo,
+      t < followUntil && (!practice || dist(p, practice.foe) < 2.57),
+      boxer.s.held,
+    )
     const move = blows[combo]
     punchStart = t
     punch = 1
-    hitAt = t + move.contact
-    cooldown = t + move.duration
+    const fatigue = boxer.pay(move.cost)
+    duration = move.duration * fatigue
+    hitAt = t + move.contact * fatigue
+    cooldown = t + duration
     followUntil = cooldown + 0.42
     guardUntil = cooldown + 0.47
     queuedUntil = 0
@@ -835,36 +887,40 @@ export async function createGame(ui) {
       return
     }
     const interval = arms[S.weapon].interval
-    const burst = [1, 3, 4].includes(S.weapon) && t - lastShot < 0.225
+    const weapon = arms[S.weapon]
     const late = !tapped && t - lastShot < interval + 0.088 ? Math.min(0.047, t - cooldown) : 0
     cooldown = t + interval - late
     fireQueue = 0
     if (!S.drawn) drawWeapon(true)
     guard = false
-    guardUntil = hitAt = queuedUntil = punch = 0
+    guardWeight = guardUntil = hitAt = queuedUntil = punch = 0
+    punchStart = -1
     lastShot = t
     lift = 1
     spinTime = t
     aimPose()
     placeCamera()
-    const base = liftCamera()
+    liftCamera()
     life.frighten(p)
-    const hit = battle.attack(false, avatar, yaw, driving, height, camera)
+    const hit = battle.attack(false, avatar, yaw, driving, height, camera, 0, false, spread())
     S.rounds[S.weapon]--
     if (!S.rounds[S.weapon]) refill()
     lastUI = 0
-    const kickForce = [0.022, burst ? 0.016 : 0.011, 0.048, 0.009, 0.024, 0.042][S.weapon]
-    kick = Math.min(0.056, kick + kickForce * (aiming() ? 0.8 : 1))
-    shake = Math.max(shake, [0.076, 0.054, 0.152, 0.037, 0.083, 0.112][S.weapon])
-    if (burst) yaw = wrap(yaw + Math.sin(1.76 * S.rounds[S.weapon]) * (aiming() ? 0.0016 : 0.003))
+    recoil.fire(weapon, aimZoom, S.stabilizer)
+    shake = Math.max(shake, weapon.cameraKick)
     if ((hit || S.mission?.id !== 3) && (!wanted || t - heat > 8)) heatUp()
   }
   function contact() {
     hitAt = 0
     if (driving || boarding || height > 0.35) return
     const landed = battle.attack(true, avatar, p.yaw, false, height, camera, combo, !!practice)
+    if (!landed) {
+      followUntil = 0
+      streak = 0
+    }
     if (landed) {
-      shake = Math.max(shake, combo === 2 ? 0.29 : 0.12)
+      if (combo === 5) heavyImpact = true
+      shake = Math.max(shake, combo === 5 ? 0.33 : blows[combo].hook ? 0.22 : 0.105)
       if (!practice) life.frighten(p, 3)
       streak = t < streakUntil ? streak + 1 : 1
       streakUntil = t + 0.82
@@ -1291,7 +1347,10 @@ export async function createGame(ui) {
       case 'selectArm':
         if (!canEquip()) return
         if (!S.arms.includes(+a)) return toast('این سلاح رو از اسلحه‌خانه بخر')
-        if (S.weapon !== +a) reloadLeft = 0
+        if (S.weapon !== +a) {
+          reloadLeft = 0
+          recoil.zero()
+        }
         S.weapon = +a
         fireQueue = 0
         return drawWeapon(true)
@@ -1544,6 +1603,11 @@ export async function createGame(ui) {
   function motion(dt) {
     cycle(dt)
     const k = controls.get()
+    const oldX = p.x,
+      oldZ = p.z,
+      oldYaw = p.yaw,
+      oldWalking = walking
+    landing *= Math.exp(-dt * 12)
     const race = trial?.race
     if (race) {
       if (race.countdown > 0 || race.recovery > 0) {
@@ -1567,13 +1631,32 @@ export async function createGame(ui) {
       dz = 0
     hurt = Math.max(0, hurt - dt * 5.7)
     if (!hits.hidden && t > hitTextUntil) hits.hidden = true
-    punch = Math.max(0, 1 - (t - punchStart) / blows[combo].duration)
+    punch = Math.max(0, 1 - (t - punchStart) / duration)
+    dodge = boxer.step(
+      dt,
+      k,
+      !driving && !boarding && !trial && !news.active && !height && !punch && !k.fire,
+    )
+    const energy = Math.ceil(boxer.s.energy)
+    const hideEnergy = driving || !!trial || energy >= 100
+    if (stamina.hidden !== hideEnergy) stamina.hidden = hideEnergy
+    if (energy !== lastEnergy) {
+      stamina.setAttribute('aria-valuenow', String(energy))
+      stamina.firstElementChild.style.transform = 'scaleX(' + energy / 100 + ')'
+      stamina.classList.toggle('low', energy < 24)
+      lastEnergy = energy
+    }
+    if (energy < 23 && !boxer.s.breath && !driving) {
+      breathe()
+      boxer.s.breath = 2
+    }
     if (hitAt && t >= hitAt) contact()
     guard = !!k.guard && !driving && !boarding && !trial && !height && !punch && !k.fire
     if (guard && aiming()) lower()
+    guardWeight = approach(guardWeight, guard || punch || (!aiming() && t < guardUntil) ? 1 : 0, dt * 9)
     if (!k.fire && !k.melee) waitForRelease = false
     if (!waitForRelease) {
-      if ((k.fire || fireQueue > t) && !practice) attack(false)
+      if (((k.fire && arms[S.weapon].automatic) || fireQueue > t) && !practice) attack(false)
       else if (k.melee || queuedUntil > t) startBlow(false)
     }
     if (boarding > 0) {
@@ -1648,21 +1731,22 @@ export async function createGame(ui) {
         p.yaw = aiming() || boxing ? faceRival() : wrap(mixAngle(p.yaw, a, Math.min(1, dt * 13)))
         dx = sin(a) * v
         dz = -cos(a) * v
-
-        if (t > feet && !height) {
-          tone(87, 0.086, 0.091, 'triangle', 45)
-          feet = t + (k.run ? 0.221 : 0.35)
-        }
+      }
+      if (dodge) {
+        dx = cos(p.yaw) * dodge * 5.85
+        dz = sin(p.yaw) * dodge * 5.85
       }
       if (punch > 0.62) {
-        const lunge = combo === 2 ? 1.825 : 1.55
+        const lunge = ((blows[combo].hook ? 1.825 : 1.55) * blows[combo].duration) / duration
         dx += sin(p.yaw) * lunge
         dz -= cos(p.yaw) * lunge
       }
-      if (!height) phase += dt * (gait > 0.01 || mag > 0.105 ? 5.2 + 7.3 * gait : 0)
       vy -= dt * 16
       height = Math.max(0, height + dt * vy)
-      if (!height) vy = 0
+      if (!height) {
+        if (vy < -2.6) landing = Math.min(1, -vy / 5)
+        vy = 0
+      }
     }
     const steps = Math.ceil(Math.max(1, (hypot(dx, dz) * dt) / 0.42))
     for (let n = 0; n < steps; n++) {
@@ -1730,6 +1814,22 @@ export async function createGame(ui) {
       if (!collision(x, p.z)) p.x = x
       if (!collision(p.x, z)) p.z = z
     }
+    if (!driving && !boarding) {
+      const meters = hypot(p.x - oldX, p.z - oldZ),
+        velocity = meters / dt
+      turnLean += (clamp(wrap(p.yaw - oldYaw) / dt, -5, 5) * 0.032 - turnLean) * (1 - Math.exp(-dt * 11))
+      if (velocity < 0.15) {
+        if (oldWalking > 0.44) landing = Math.max(landing, 0.34)
+        walking = 0
+      }
+      if (!height && meters > 0.0001) {
+        phase += (meters * Math.PI) / (1.14 + 0.59 * clamp((velocity - 4) / 4, 0, 1))
+        if (phase > feet) {
+          feet = phase + Math.PI
+          footfall(Math.abs(p.x - 40) < 26 && Math.abs(p.z + 40) < 26, velocity > 5)
+        }
+      }
+    }
     if (driving) {
       Object.assign(car, p)
       locate(carModel, car)
@@ -1776,14 +1876,15 @@ export async function createGame(ui) {
         riding,
         battle.firing,
         carrying() ? S.weapon : -1,
-        pitch - 0.115 - kick,
+        pitch - 0.115 - recoil.s.y,
         riding ? wrap(p.yaw - yaw) * lift : 0,
         lift,
         t,
         combo,
-        guard || (!aiming() && t < guardUntil) ? 1 : 0,
+        punch ? 1 : aiming() ? 0 : guardWeight,
         hurt,
-        reloadLeft ? 1 - reloadLeft / arms[S.weapon].duration : 0,
+        reloadLeft ? 1 - reloadLeft / reloadTotal : 0,
+        { reloadEmpty, sway: arms[S.weapon].sway, landing, turnLean, dodge },
       )
     }
   }
@@ -1793,6 +1894,12 @@ export async function createGame(ui) {
     if (!aiming() && driving && base > 0) camera.rotation.x += slope(p.x, p.z, yaw) * 0.59
     camera.position.y = Math.max(camera.position.y, deck(camera.position.x, camera.position.z) + 0.49)
     return base
+  }
+  function cameraBlocked(x, z) {
+    for (const r of physics.nearby(x, z)) {
+      if (r.h > 3 && x > r.l - 0.13 && x < r.r + 0.13 && z > r.t - 0.13 && z < r.b + 0.13) return true
+    }
+    return false
   }
   function placeCamera() {
     if (news.active) {
@@ -1829,22 +1936,31 @@ export async function createGame(ui) {
         ? Math.max(3.21, 2.38 + dist(p, practice.foe) * 0.596)
         : 4.76
     const d = free + ((riding ? 3.2 * distance : 2.55) - free) * blend
-    const offset = blend * (riding ? 0.86 : 0.635) + (carrying() && !riding ? 0.48 * (1 - blend) : 0)
+    let offset = blend * (riding ? 0.86 : 0.635) + (carrying() && !riding ? 0.48 * (1 - blend) : 0)
+    // Test the lateral part of the shoulder rig as well as the boom.
+    if (!practice && offset > 0) {
+      const rightX = cos(camYaw),
+        rightZ = sin(camYaw)
+      for (let i = 0; i < offset; i += 0.12) {
+        const edge = Math.min(offset, i + 0.12)
+        if (cameraBlocked(p.x + rightX * edge, p.z + rightZ * edge)) {
+          sideRoom = Math.min(sideRoom, i)
+          break
+        }
+      }
+      offset = Math.min(offset, sideRoom)
+    }
     const cx = practice ? (p.x + practice.foe.x) * 0.5 : p.x + cos(camYaw) * offset,
       cz = practice ? (p.z + practice.foe.z) * 0.5 : p.z + sin(camYaw) * offset
     let back = d,
       ay = (driving ? 1.18 : 1.25) + height * 0.54
     let vx = -sin(camYaw),
       vz = cos(camYaw)
-    for (let i = 0.47; i < d; i += 0.29) {
+    for (let i = 0.14; i < d; i += 0.23) {
       const x = cx + vx * i,
         z = cz + vz * i
-      if (
-        physics
-          .nearby(x, z)
-          .some((r) => r.h > 3 && x > r.l - 0.13 && x < r.r + 0.13 && z > r.t - 0.13 && z < r.b + 0.13)
-      ) {
-        back = Math.max(0.31, i - 0.32)
+      if (cameraBlocked(x, z)) {
+        back = Math.max(0.075, i - 0.26)
         break
       }
     }
@@ -1854,7 +1970,10 @@ export async function createGame(ui) {
       camera.lookAt(cx, 1.091, cz)
       return
     }
-    const theta = pitch - 0.115 - kick
+    // Clamp immediately on obstruction, ease the return at the simulation rate.
+    if (back < d) boom = Math.min(boom, back)
+    back = Math.min(back, boom)
+    const theta = pitch - 0.115 - recoil.s.y
     const normal = ay + back * Math.tan(pitch + (driving ? 0.087 + 0.021 * drivingZoom : 0))
     const sight = 1.595 + height + (riding ? 0.38 : 0) + back * Math.tan(theta)
     const normalTheta = Math.atan2(
@@ -1867,8 +1986,8 @@ export async function createGame(ui) {
       cz + vz * back,
     )
     camera.rotation.set(
-      -normalTheta * (1 - blend) - theta * blend + kick * (1 - blend),
-      -camYaw,
+      -normalTheta * (1 - blend) - theta * blend + recoil.s.y * (1 - blend),
+      -camYaw - recoil.s.x,
       0,
       'YXZ',
     )
@@ -1881,11 +2000,13 @@ export async function createGame(ui) {
   }
   function view(dt) {
     if (pendingResize) resize()
+    sideRoom = Math.min(1, sideRoom + dt * 2.7)
+    if (Number.isFinite(boom)) boom = boom > 10 ? Infinity : boom + dt * 6.8
     if (!canEquip()) sights = false
     drivingZoom +=
       ((driving ? Math.min(1, Math.abs(speed) / 32) : 0) - drivingZoom) * (1 - Math.exp(-dt * 5.7))
     aimZoom = approach(aimZoom, aiming() ? 1 : 0, dt * 6.66)
-    kick *= Math.exp(-dt * 14)
+
     const fov = inside()
       ? 64 + drivingZoom * 6
       : 60 +
@@ -1907,8 +2028,9 @@ export async function createGame(ui) {
     }
     if (shake > 0.001) {
       shake *= Math.exp(-dt * 6.4)
-      camera.rotation.z += shake * 0.034 * sin(t * 34)
-      camera.rotation.x += shake * 0.021 * cos(t * 42)
+      const amplitude = [0, 0.58, 1][S.shakeLevel]
+      camera.rotation.z += amplitude * shake * 0.034 * sin(t * 34)
+      camera.rotation.x += amplitude * shake * 0.021 * cos(t * 42)
     }
     const riding = driving && isBike(currentVehicle())
     // Keep the near plane out of walkers when the camera trails along a busy pavement.
@@ -1933,15 +2055,18 @@ export async function createGame(ui) {
     }
     const hour = sky(p, dt, t)
     const wet = raining(S.weather, S.hour)
-    if (city.asphalt.userData.wet !== wet) {
+    if (city.asphalt.userData.wet !== wet || city.asphalt.userData.quality !== S.quality) {
+      city.asphalt.userData.quality = S.quality
       city.asphalt.userData.wet = wet
       city.asphalt.color.set(wet ? 0x99a9c5 : 0xffffff)
-      city.asphalt.specular.set(wet ? 0x898990 : 0x060607)
-      city.asphalt.shininess = wet ? 29 : 18
+      city.asphalt.roughness = wet ? 0.69 : 0.89
     }
     city.lanterns.visible = hour > 17.55 || hour < 6.45 || wet
-    if (city.lanterns.visible) {
-      for (const light of city.lanterns.children) light.visible = dist(light.position, p) < 85
+    if (city.lanterns.visible && (t - lastUI > 0.13 || !lastUI)) {
+      const range = S.quality === 0 ? 57 : S.quality === 1 ? 76 : 94
+      for (const light of city.lanterns.children) {
+        light.visible = (light.position.x - p.x) ** 2 + (light.position.z - p.z) ** 2 < range * range
+      }
     }
     lamp.visible = driving && (hour < 7.5 || hour > 17 || wet)
     if (lamp.visible) {
@@ -1949,7 +2074,8 @@ export async function createGame(ui) {
       lampTarget.position.set(car.x + sin(p.yaw) * 11, base, car.z - cos(p.yaw) * 11)
     }
     if (t - lastUI > 0.13 || !lastUI) {
-      for (let item of city.detail) item.group.visible = dist(item, p) < [53, 89, 128][S.quality]
+      const detailRange = S.quality === 0 ? (renderScale < 0.8 ? 39 : 53) : S.quality === 1 ? 89 : 128
+      for (let item of city.detail) item.group.visible = dist(item, p) < detailRange
       for (let item of city.base) item.group.visible = dist(item, p) < [93, 136, 176][S.quality]
       for (const c of parked) {
         const d = dist(c, p)
@@ -1971,11 +2097,13 @@ export async function createGame(ui) {
       !punch &&
       !news.active &&
       !reloadLeft &&
+      !guardWeight &&
       t >= cooldown &&
-      battle.retaliate(camera, height)
+      S.autoFire &&
+      battle.retaliate(camera, height, avatar)
     )
       attack(false)
-    battle.paint(camera, aiming(), carrying() && !inside() && !news.active && !guard && !punch)
+    battle.paint(camera, aiming(), carrying() && !inside() && !news.active && !guard && !punch, spread())
     paintSpeech(camera, (id) => {
       if (trial || practice || news.active) return
       if (id === crew.me) return { x: p.x, z: p.z, y: deck(p.x, p.z) + height + (driving ? 2.36 : 2.08) }
@@ -1999,6 +2127,7 @@ export async function createGame(ui) {
     const first = inside()
     hud.classList.toggle('cockpit', first)
     if (first) {
+      effects.cockpit()
       const id = currentVehicle()
       carModel.visible = avatar.visible = false
       try {
@@ -2031,7 +2160,19 @@ export async function createGame(ui) {
       } finally {
         carModel.visible = true
       }
-    } else renderer.render(scene, camera)
+    } else
+      effects.render(
+        camera,
+        carModel,
+        S.quality,
+        driving,
+        speed,
+        throttle,
+        trial ? 0 : S.damage,
+        t,
+        dt,
+        S.shakeLevel,
+      )
   }
   function paintHUD(hour = S.hour) {
     scan()
@@ -2074,7 +2215,7 @@ export async function createGame(ui) {
     if (aimButton) aimButton.setAttribute('aria-pressed', String(aiming()))
     magazine.hidden = !carrying()
     if (!magazine.hidden) {
-      const frac = 1 - reloadLeft / arms[S.weapon].duration
+      const frac = reloadLeft ? 1 - reloadLeft / reloadTotal : 1
       put(
         magazine,
         icon('RotateCcw') +
@@ -2265,6 +2406,7 @@ export async function createGame(ui) {
     const dt = clamp((now - last) / 1000, 0.001, 0.076)
     last = now
     t += dt
+    recoil.advance(dt)
     if (trial && !trial.race && (trial.left -= dt) <= 0) return finishTrial()
     motion(dt)
     if (trial?.race) {
@@ -2330,7 +2472,7 @@ export async function createGame(ui) {
       !!(practice || trial || news.active || S.mission || battle.gang.active),
     )
     battle.mask.update(dt, !!(practice || trial || news.active), driving)
-    battle.update(dt, wanted, police, faceRival(), driving, height, guard)
+    battle.update(dt, wanted, police, faceRival(), driving, height, guard, dodge)
     for (const a of battle.foes) if (a.flash === 1) life.frighten(a, 4.8)
     if (practice) {
       practice.remaining -= dt
@@ -2345,22 +2487,23 @@ export async function createGame(ui) {
       shop.update(dt, p, driving, speed)
     }
     online.update(dt, p, driving, walking, t, currentVehicle(), height, !!trial || !!practice)
-    view(dt)
+    // Keep simulating. Hold the contact frame only, on the same clock as RAF.
+    if (now >= hitStop) {
+      view(dt)
+      if (heavyImpact) {
+        hitStop = now + 46
+        heavyImpact = false
+      }
+    }
     if (!active) return
     if (t - checkpoint > 3) {
       persist()
       checkpoint = t
     }
     frames++
-    if (now - windowStart > 2800) {
-      const fps = (frames * 1000) / (now - windowStart)
-      const ceiling = Math.min(devicePixelRatio, [0.94, 1.25, 1.6][S.quality])
-      const target =
-        fps < 30
-          ? Math.max(0.76, Math.min(ceiling, renderScale) - 0.11)
-          : fps > 51
-            ? Math.min(ceiling, renderScale + 0.065)
-            : renderScale
+    const elapsed = now - windowStart
+    if (elapsed > 2800 || (elapsed > 1450 && frames >= 9 && frames * 1000 < elapsed * 23)) {
+      const target = nextScale(S.quality, renderScale, budget, (frames * 1000) / elapsed, screenWidth)
       if (target !== renderScale) {
         renderScale = target
         pendingResize = true

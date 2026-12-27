@@ -1,0 +1,23 @@
+# Farar project map
+
+- Edit `src/`, `public/index.html`, `public/style.css`, `public/sw.js`. Main menu and preferences in `src/main.js`, saves and migrations in `src/shared.js` (farar1). Three.js r180 bundled from npm. App development root is this directory. The neighbouring GitHub Pages checkout only contains a deployed build.
+- Avoid reading bundles, inline assets, generated HTML, fonts, archives or `src/samples.js` into context. Use targeted rg with --max-columns 120. `npm ci` on a fresh checkout, `npm run build` then `npm start` (port 3000), `npm run offline` builds Farar.html. Change the version in package/lock, HTML and SW cache together.
+- Free roam simulation, driving, camera and inputs in game.js, controls.js, thumb.js. Cars and map in body.js, models.js, city.js, landscape.js, outerCity.js, networkRoads.js, physics.js. sky.js and streetLight.js contain shader and lighting code. Head meshes in cinema.js, faces.js, crown.js and sunrise.js. Avatar joints and pose blending in models.js, grip IK in arms.js.
+- Local combat in game.js (attack, startBlow, contact, aimPose), arms.js (profiles), ballistics.js (spring and spread), combat.js (damage, AI, effects), fighting.js (boxing) and aim.js (cover and animated meshes). audio.js uses local samples. Population in streets.js, mask.js, skirmish.js, factions.js and patrol.js.
+- Party and chat in room.js, friends.js, network.js. Rooftop arena in rooftop.js and roofStage.js uses server shot events. Multiplayer rules live in relay/worker, served locally via server.js. Do not copy offline hit rules into network play. Sprint and plaza in social*.js and sprint.js.
+- Validation: npm test, npm run hair, npm run lighting, npm run combat-test. Browser scripts use Playwright Core and /usr/bin/chromium. Use SHOTS=path/ for screenshots. See DEVELOPMENT_STATUS.md for measured runs and limitations. No release without approval.
+
+## 1.20.0 maintenance
+
+- `npm run offline` builds both public/app.js and the portable Farar.html. `single-pages.mjs` writes a separate workspace mirror one directory above, so run it only when that mirror is the intended target. The service worker version is in public/sw.js.
+- Time and distances are seconds and metres. Tune free-roam weapons in src/arms.js, recoil and falloff in ballistics.js, contact/energy in boxing.js, adaptive pixel limits in resolution.js. Keep the arena rules in relay/worker separate. The game loop uses requestAnimationFrame in game.js and advances the simulation even while holding an impact frame.
+- Node 24 checks: `npm test`, `npm run combat-test`, `npm run cover`, `npm run rally`. No browser or network required for these checks after npm ci.
+- Browser checks: build first. `npm run qa:mobile` runs the main suite on 127.0.0.1:3197 with /usr/bin/chromium. Select a subset with `npm run qa:mobile -- mobile boxing controls arena bench hair lights stress`. Optional `single` loads Farar.html via intercepted local HTTP with all other URLs blocked. `party` checks two separate contexts with the local relay. Logs and images go to ../scratch/v120/qa/. Allow several minutes for software rendering.
+- For an A/B run only, place a copy of the earlier public/ under ../scratch/v120/before/public/ and run `npm run qa:mobile -- baseline bench repeatOld repeatNew`. bench118.mjs logs median frame interval in ms, median WebGL calls, high frame interval at index 27 of 30, and final drawing buffer width and height. These are stationary scenes, with no native Android GPU measurements.
+
+## 1.20.1 driving visuals
+
+- `src/peykan.js` builds the sedan and its wheels in local coordinates. Vehicle 11 is appended in `vehicles.js`. It reuses `models.js` animation, suspension, plate placement, collision and deformation. New saves start with the car. Old saves can select it for free. `network.js` sends the compatible sedan ID 0 to legacy peers, keeping the local ID unchanged.
+- `surfaces.js` owns the shared packed noise, crack normal map and ridge lighting. `streetLight.js` samples the wetness field and mirror. `city.js` sets lighting and occlusion stamps. `sky.js` handles solar position and atmosphere.
+- `cinematic.js` runs in the existing free-roam render loop. Mirror camera uses layer 6 for the player vehicle, lights and flame. High quality uses a depth texture for velocity reprojection and a quarter-size HDR highlight pass when EXT_color_buffer_float is available. The cockpit bypasses the post pass.
+- After `npm run offline`, run `npm run road` with /usr/bin/chromium. Named cases are sunset, ridge, flames, low, classic and dry. Example command `npm run road -- sunset ridge`. The dry case loads Farar.html over intercepted local HTTP. Output defaults to ../scratch/v121/. No external assets are required.

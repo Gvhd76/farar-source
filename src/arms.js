@@ -1,6 +1,21 @@
 import * as T from 'three'
+// Free roam angles are in radians. Recovery is per second, falloff is a fraction of reach.
+// The multiplayer arena has its own server-authoritative weapon definitions.
 export const arms = [
   {
+    vertical: 0.016,
+    horizontal: 0.0024,
+    recovery: 25,
+    cameraKick: 0.063,
+    sway: 0.0034,
+    hip: 0.009,
+    ads: 0.0015,
+    movement: 0.018,
+    falloff: 0.55,
+    minPower: 0.69,
+    muzzle: 0.131,
+    audio: 0,
+    automatic: false,
     name: 'کلت',
     capacity: 12,
     duration: 1.29,
@@ -13,6 +28,19 @@ export const arms = [
     tag: 'کمری',
   },
   {
+    vertical: 0.012,
+    horizontal: 0.0033,
+    recovery: 16,
+    cameraKick: 0.049,
+    sway: 0.004,
+    hip: 0.014,
+    ads: 0.0021,
+    movement: 0.021,
+    falloff: 0.51,
+    minPower: 0.65,
+    muzzle: 0.16,
+    audio: 1,
+    automatic: true,
     name: 'ام‌فور',
     capacity: 30,
     duration: 1.68,
@@ -25,6 +53,19 @@ export const arms = [
     tag: 'رگبار',
   },
   {
+    vertical: 0.044,
+    horizontal: 0.005,
+    recovery: 12,
+    cameraKick: 0.135,
+    sway: 0.006,
+    hip: 0.052,
+    ads: 0.034,
+    movement: 0.02,
+    falloff: 0.3,
+    minPower: 0.34,
+    muzzle: 0.245,
+    audio: 2,
+    automatic: false,
     name: 'شاتگان',
     capacity: 6,
     duration: 0.56,
@@ -37,6 +78,19 @@ export const arms = [
     tag: 'ساچمه‌ای',
   },
   {
+    vertical: 0.008,
+    horizontal: 0.0038,
+    recovery: 20,
+    cameraKick: 0.034,
+    sway: 0.0048,
+    hip: 0.022,
+    ads: 0.005,
+    movement: 0.024,
+    falloff: 0.41,
+    minPower: 0.53,
+    muzzle: 0.107,
+    audio: 3,
+    automatic: true,
     name: 'تندر',
     capacity: 32,
     duration: 1.41,
@@ -49,6 +103,19 @@ export const arms = [
     tag: 'مسلسل سبک',
   },
   {
+    vertical: 0.022,
+    horizontal: 0.0042,
+    recovery: 18,
+    cameraKick: 0.078,
+    sway: 0.0038,
+    hip: 0.012,
+    ads: 0.002,
+    movement: 0.019,
+    falloff: 0.54,
+    minPower: 0.67,
+    muzzle: 0.174,
+    audio: 4,
+    automatic: true,
     name: 'آذر',
     capacity: 24,
     duration: 1.88,
@@ -61,6 +128,19 @@ export const arms = [
     tag: 'هجومی',
   },
   {
+    vertical: 0.037,
+    horizontal: 0.003,
+    recovery: 11,
+    cameraKick: 0.106,
+    sway: 0.002,
+    hip: 0.016,
+    ads: 0.00038,
+    movement: 0.027,
+    falloff: 0.75,
+    minPower: 0.81,
+    muzzle: 0.198,
+    audio: 5,
+    automatic: false,
     name: 'شاهین‌چشم',
     capacity: 8,
     duration: 2.08,
@@ -320,10 +400,12 @@ export function weaponMesh(Batch, id) {
   }
   gun.userData.clip = clip
   gun.userData.shell = shell
-  gun.userData.cycle = (fire, t) => {
+  gun.userData.cycle = (fire, t, empty = true) => {
     const rack = ease(t, 0.74, 0.84) * (1 - ease(t, 0.85, 0.96))
     move.position.z =
-      id === 2 ? 0.114 * Math.sin(Math.PI * fire) : 0.083 * Math.sin(Math.PI * fire) + 0.07 * rack
+      id === 2
+        ? 0.114 * Math.sin(Math.PI * fire)
+        : 0.083 * Math.sin(Math.PI * fire) + (empty ? 0.07 : 0) * rack
     if (clip) {
       const drop = ease(t, 0.22, 0.48) * (1 - ease(t, 0.53, 0.74))
       clip.position.set(-0.047 * drop, -drop * (id ? 0.194 : 0.15), drop * (id ? -0.036 : 0.048))

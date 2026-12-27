@@ -1,4 +1,4 @@
-# فرار از واقعیت، نسخهٔ ۱.۱۹.۰
+# فرار از واقعیت، نسخهٔ ۱.۲۰.۱
 
 [نسخهٔ عمومی گیت‌هاب](https://gvhd76.github.io/farar-city/) · [نسخه با سرور هم‌نشانی](https://farar-city-rooms.foggybush33.chatgpt.site/play/) · [نسخهٔ دوم](https://farar-city.foggybush33.chatgpt.site/)
 

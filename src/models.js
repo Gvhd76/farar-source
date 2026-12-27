@@ -1,3 +1,5 @@
+import { peykan, peykanWheel } from './peykan'
+import { blows, reachAt } from './boxing'
 import { finishSleeve, sunriseHead, sunriseCoat, sunriseArm, satin } from './sunrise'
 import { deformable } from './impact'
 import { cinemaHead } from './cinema'
@@ -565,6 +567,7 @@ export function character(id, outfit = 0, simple = false, role = '') {
     guard = 0,
     flinch = 0,
     reload = 0,
+    motion = {},
   ) => {
     if (rider && !helmet) ridingGear()
     if (helmet) {
@@ -582,33 +585,40 @@ export function character(id, outfit = 0, simple = false, role = '') {
     const sw = Math.sin(t) * pace,
       side = Math.cos(t) * pace
     const breathe = Math.sin(clock * 2.35 + id) * 0.004 * (1 - pace)
+    const idle = rider || jump ? 0 : 1 - pace
+    const weight = Math.sin(clock * 1.52 + id) * 0.021 * idle
+    const settle = (motion.landing || 0) * 0.112
     const lean = rider ? -0.596 : jump ? -0.13 : -pace * 0.075 - run * 0.105
     body.position.set(
-      rider ? 0 : side * 0.026,
-      rider ? 0 : -0.005 - 0.054 * sw * sw + run * (0.045 - 0.063 * sw * sw),
+      rider ? 0 : side * 0.026 + weight,
+      rider ? 0 : -0.005 - settle - 0.054 * sw * sw + run * (0.045 - 0.063 * sw * sw),
       0,
     )
-    body.rotation.y = sw * 0.081
+    body.rotation.y = sw * 0.081 + weight * 0.83
     pivot.rotation.set(
       lean + breathe,
-      -sw * (armed ? 0.088 : 0.216),
-      side * (armed ? 0.028 : 0.061),
+      -sw * (armed ? 0.088 : 0.216) + (motion.turnLean || 0) * 0.68 - weight,
+      side * (armed ? 0.028 : 0.061) - weight - (motion.dodge || 0) * 0.34,
       'YXZ',
     )
     pivot.position.y = 0.964 + (rider ? 0 : breathe + 0.012 * side * side)
-    const hook = combo === 2
-    const hand = combo === 1 ? 1 : -1
-    const reach = Math.sin(Math.PI * Math.min(1, (1 - punch) * 1.12))
-    const stance = !rider && (punch || guard) ? 1 : 0
+    const spec = blows[combo] || blows[0],
+      hook = spec.hook,
+      hand = spec.side
+    const reach = reachAt(combo, punch)
+    const stance = rider ? 0 : punch ? 1 : guard
     if (stance) {
-      body.position.z -= reach * (hook ? 0.279 : 0.176)
-      body.position.y -= 0.036 + 0.027 * reach
+      body.position.z -= reach * (combo === 5 ? 0.265 : hook ? 0.222 : 0.154)
+      body.rotation.y += hand * reach * 0.17
+      body.position.x += hand * reach * 0.044
+      body.position.y -= 0.036 * stance + (combo === 4 ? -0.027 : 0.027) * reach
       pivot.rotation.x -= 0.106 * reach
-      pivot.rotation.y += hand * (reach * (hook ? 0.84 : 0.56) - 0.16)
+      pivot.rotation.y += hand * (reach * (hook ? 0.84 : 0.56) - 0.16 * stance)
       pivot.rotation.z += hand * (hook ? 0.137 : 0.064) * reach
     }
     pivot.rotation.x += flinch * 0.28
-    pivot.rotation.z += flinch * 0.113
+    pivot.rotation.z += flinch * 0.145 * (motion.hitSide || 1)
+    pivot.rotation.x -= settle * 0.9 + present(reload) * 0.07
     if (neck) {
       neck.visible = !rider
       neck.userData.blink?.(clock)
@@ -628,25 +638,27 @@ export function character(id, outfit = 0, simple = false, role = '') {
       const low = (weapon === 0 ? 0.97 : 0.635) + 0.072 * run + 0.035 * sw
       emitter.rotation.set(
         -lean - (tilt * lift + low * (1 - lift)) * (1 - load) + recoil - 0.19 * load,
-        aimYaw,
+        aimYaw + (motion.sway || 0) * Math.sin(clock * 2.35) * (1 - 0.6 * lift),
         0.37 * load,
         'YXZ',
       )
       emitter.position.z = recoil * 0.39 + load * (weapon === 0 ? 0.139 : 0.084)
       emitter.position.x = -0.04 * load
-      pump = emitter.userData.gun.userData.cycle(firing, reload)
+      pump = emitter.userData.gun.userData.cycle(firing, reload, motion.reloadEmpty)
     }
     for (let i = 0; i < 2; i++) {
       const dir = i ? 1 : -1
       legs[i].visible = !rider
       if (!simple) {
         arms[i].position.copy(arms[i].userData.home)
+        if (!armed) arms[i].position.y += breathe * 1.6
         elbows[i].rotation.set(0, 0, 0)
         wrists[i].rotation.set(0.08 * pace * dir * sw, 0, dir * 0.037)
         legs[i].rotation.z = dir * 0.03 - side * 0.038
         ankles[i].rotation.z = side * 0.038 - dir * 0.03
       }
       const step = dir * sw
+      legs[i].rotation.y = stance && dir === hand ? hand * 0.32 * reach : 0
       const swing = Math.max(0, dir * Math.cos(t))
       if (!simple) {
         // Solve two connected leg segments for a planted foot and a bent recovery step.
@@ -678,14 +690,20 @@ export function character(id, outfit = 0, simple = false, role = '') {
       arms[i].rotation.y = 0
       if (stance) {
         const hit = dir === hand ? reach : 0
+        const guardAngle = 0.343 + hit * (combo === 4 ? 1.279 : hook ? 0.875 : 1.04)
         arms[i].rotation.set(
-          0.343 + hit * (hook ? 0.875 : 1.04),
-          dir * (0.28 + hit * (hook ? 0.31 : 0.029)),
-          dir * (0.174 + hit * (hook ? 0.585 : -0.146)),
+          T.MathUtils.lerp(arms[i].rotation.x, guardAngle, stance),
+          dir * (0.28 + hit * (hook ? 0.31 : 0.029)) * stance,
+          T.MathUtils.lerp(arms[i].rotation.z, dir * (0.174 + hit * (hook ? 0.585 : -0.146)), stance),
           'YXZ',
         )
-        if (!simple) elbows[i].rotation.x = 1.792 - hit * (hook ? 0.898 : 1.66)
-        legs[i].rotation.x -= dir * 0.235 * (1 - pace)
+        if (!simple)
+          elbows[i].rotation.x = T.MathUtils.lerp(
+            elbows[i].rotation.x,
+            1.792 - hit * (combo === 4 ? 0.65 : hook ? 0.898 : 1.66),
+            stance,
+          )
+        legs[i].rotation.x -= dir * 0.235 * (1 - pace) * stance
       }
       if (armed && !(rider && i === 0 && weapon === 0)) {
         if (!simple) hold(arms[i], elbows[i], wrists[i], emitter, i, pump, reload)
@@ -711,10 +729,14 @@ clearcoat.onBeforeCompile = (shader) => {
     float skyline=.16+.18*step(.45,fract(3.0*mirrored.x+4.0*mirrored.z));
     float horizon=smoothstep(skyline-.055,skyline+.055,mirrored.y);
     float glint=1.-abs(dot(normal,normalize(vViewPosition)));
-    float film=glint*glint*.21+.032;
+    float glass=smoothstep(.011,.064,diffuseColor.b-diffuseColor.r);
+    float film=glint*glint*.245+.034+glass*.095;
     float skyStrip=1.-smoothstep(.0,.125,abs(mirrored.y-.42));
     vec3 sheen=mix(vec3(.025,.037,.075),vec3(.41,.69,1.),horizon)+skyStrip*vec3(.61,.47,.29);
-    outgoingLight=mix(outgoingLight,sheen*(.3+min(1.,length(outgoingLight))),film);
+    float daylight=clamp(length(ambientLightColor)+length(reflectedLight.indirectDiffuse)*2.3,.16,1.);
+    float band=1.-smoothstep(.017,.036,abs(mirrored.y-skyline));
+    sheen+=vec3(.39,.55,.69)*band*glass;
+    outgoingLight=mix(outgoingLight,sheen*(.22+min(1.,length(outgoingLight)))*(.61+daylight*.42),film);
     #include <opaque_fragment>
   `,
   )
@@ -742,16 +764,8 @@ export function automobile(id, color, police = false, driveable = false) {
   const b = new Batch(),
     lights = new Batch(),
     indicators = driveable ? new Batch() : null
-  const { wheel, axleF, axleB, belt, roof, back, c, pickup, soren, glx, hatch } = localCar(
-    b,
-    lights,
-    id,
-    color,
-    w,
-    len,
-    driveable,
-    indicators,
-  )
+  const shape = (id === 11 ? peykan : localCar)(b, lights, id, color, w, len, driveable, indicators)
+  const { wheel, axleF, axleB, belt, roof, back, c, pickup, soren, glx, hatch } = shape
   if (police) {
     for (const s of [-1, 1]) {
       b.box(0x078a70, s * (W + 0.024), 0.702, 0, 0.026, 0.172, len - 0.3)
@@ -767,6 +781,7 @@ export function automobile(id, color, police = false, driveable = false) {
   const shell = b.finish(chassis, driveable ? clearcoat : matte)
   shell.receiveShadow = true
   shell.position.y = -wheel
+  shape.finish?.(chassis)
   lights.finish(chassis, unlit, false).position.y = -wheel
   shadow(root, w * 1.93, len * 1.44)
   root.userData.size = { w, len }
@@ -774,7 +789,7 @@ export function automobile(id, color, police = false, driveable = false) {
     const plates = new T.Group()
     plates.position.y = -wheel
     chassis.add(plates)
-    tagCar(plates, id, len, pickup ? 0.585 : id === 0 ? 0.608 : 0.685)
+    tagCar(plates, id, len, id === 11 ? 0.602 : pickup ? 0.585 : id === 0 ? 0.608 : 0.685)
     const wheels = [],
       stop = new Batch(),
       reverse = new Batch()
@@ -784,7 +799,8 @@ export function automobile(id, color, police = false, driveable = false) {
           parts = new Batch()
         hub.position.set(side * (W - 0.085), wheel, axle)
         root.add(hub)
-        tire(parts, 0, 0, 0, side, wheel, pickup, soren || hatch, true)
+        if (id === 11) peykanWheel(parts, side, wheel)
+        else tire(parts, 0, 0, 0, side, wheel, pickup, soren || hatch, true)
         const rim = parts.finish(hub, enamel)
         wheels.push({ hub, rim, side, front: axle < 0 })
       }

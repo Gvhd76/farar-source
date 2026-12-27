@@ -1,3 +1,4 @@
+import {streetCrown} from './crown'
 import { form, lock } from './portraits'
 // A continuous faceted cheek and jaw surface with a flatter front for facial features.
 export const skinTones = [0xbf7a52, 0xd99567, 0xbb7b56, 0xda8e65, 0xf1ad82, 0xe39c75, 0xffa970]
@@ -89,7 +90,7 @@ export function sculptFace(b, id, accent, role, simple) {
         b.face(beard && (k === 1 || (k === 2 && i !== 0)) ? hair : skin, low[i], hi[i], hi[n], low[n])
       }
     }
-  b.ball(hair, 0, 1.936, 0.031, 0.537, 0.297, 0.496)
+  streetCrown(b,hair,crest,sections,id)
   b.ball(hair, 0, 1.795, 0.142, 0.451, 0.402, 0.271)
   const iris = [0x4c281d, 0x62422a, 0x32232e, 0x4b7370, 0x92582a, 0x3e3139][id]
   for (const s of [-1, 1]) {
