@@ -1,12 +1,12 @@
 # Vehicle visual overhaul — progress
 
-Branch: `feat/vehicles-soren` (cut from `feat/graphics-polish` head `c842a99`). Version stays **1.20.1**; `main` untouched.
+Branch: `feat/vehicles-pride` (cut from `feat/vehicles-soren` head `8dfef8b`). Soren work remains on `feat/vehicles-soren` and was published to the preview site earlier. The Pride branch is local only, not merged or published. Version stays **1.20.1**; `main` untouched.
 
 ## Vehicle inventory (ids are frozen: saves, traffic, police and prices depend on them)
 
 | id | نام | kind | model today | visual overhaul |
 | -- | --- | ---- | ----------- | --------------- |
-| 0 | پراید ۱۳۱ | car | `localCar` (box shell + wheels) | not started |
+| 0 | پراید ۱۳۱ | car | **`src/pride.js` (new, this branch)** | **Pride 131 rebuild done** |
 | 1 | پژو ۴۰۵ | car | `localCar` | not started |
 | 2 | پژو ۲۰۶ | car | `localCar` | not started |
 | 3 | سمند | car / police | `localCar` | not started |
@@ -14,14 +14,16 @@ Branch: `feat/vehicles-soren` (cut from `feat/graphics-polish` head `c842a99`). 
 | 5 | موتور | bike | `motorcycle` | not started |
 | 6 | موتور | bike | `motorcycle` | not started |
 | 7 | پژو ۴۰۵ GLX | car | `localCar` (`glx`) | not started |
-| 8 | سمند سورن | car | **`src/soren.js` (new, this branch)** | **Soren Plus refine done** |
+| 8 | سمند سورن | car | **`src/soren.js` (new, on `feat/vehicles-soren`)** | **Soren Plus done — approved to preview** |
 | 9 | موتور | bike | `motorcycle` | not started |
 | 10 | موتور | bike | `motorcycle` | not started |
 | 11 | پیکان کلاسیک | car | `src/peykan.js` (custom, previous work) | reference for this pass |
 
-Physics, collision sizes (`sizes[8] = [1.84, 4.56]`), prices, the garage, saves (`farar1`, `farar1-backup`), multiplayer, safe house, car-vs-pedestrian and car-vs-armed-enemy collisions are unchanged. `src/soren.js` only replaces the **visual** model for id 8.
+Physics, collision sizes (`sizes[8] = [1.84, 4.56]`, `sizes[0] = [1.63, 4.02]`), prices, the garage, saves (`farar1`, `farar1-backup`), multiplayer, safe house, car-vs-pedestrian and car-vs-armed-enemy collisions are unchanged. `src/soren.js` and `src/pride.js` only replace the **visual** models for ids 8 and 0.
 
-## Samand Soren (id 8) — Soren Plus refine
+## Samand Soren (id 8) — Soren Plus refine — done, approved to preview
+
+**Status: done and approved-to-preview.** The Plus model is on `feat/vehicles-soren` and was published to the preview site earlier; it is not merged to `main`.
 
 **Trim built: Samand Soren Plus, consistently front to rear** (white in the renders). The earlier first pass mixed classic Soren grille/lamp shapes with a Plus-style rear; this pass replaces the front and rear with one Plus design.
 
@@ -103,9 +105,99 @@ Per-material counts are from the offline preview and include the four wheels in 
 | ------- | ------ |
 | `node --check src/soren.js refs/preview.mjs` | pass |
 | `npm test` | **45 PASS, exit 0**; Soren line reports 23 280 triangles |
-| `npm run build` | not re-run for this pass (unchanged build inputs apart from `src/soren.js`; previous pass passed at 994.2 kB) |
+| `npm run build` | pass (built and published to preview; earlier pass 994.2 kB) |
 
 The existing Soren checks still pass: finite parts, mirror symmetry, body width 1.72 m, roof 1.46 m, width with mirrors < 2.01 m, length 4.4–4.62 m, wheel radius 0.3105, hubs ±0.725/0.720, wheelbase 2.671, clearcoat, brake/reverse/hazard response, deformation, traffic clone and far LOD, and triangle caps. `refs/measure.mjs` was added as a local dev helper; `refs/` is not committed.
+
+## Saipa Pride 131 SE (id 0) — curved-shell rebuild
+
+**Built:** `src/pride.js` is a self-contained curved-shell builder copied in structure from `src/soren.js`: the same `Part` mesh builder, profile functions, `finish` / `dynamic` / `deform` contract, traffic and far-LOD pipeline, and the same 7-material `skyPatch` setup (paint, trim, chrome, glass, lens, lit, interior; private material cache key prefixed `pride`). No badges, names, plate text or logos. The chassis collision size stays `[1.63, 4.02]`. Only `src/models.js` was rewired for id 0 (`prideCar`, `prideWheel`, `prideFar`, `tagCar` dimensions 3.788 / 3.735 / 0.706).
+
+### References and specifications
+
+- Notes, licences and all spec sources: `refs/pride/NOTES.md`.
+- Real photos saved in `refs/pride/`: `front-34.jpg` and `rear.jpg` (2013 Saipa Pride 131 SE, Tehran — Jeeputer, CC BY-SA 4.0), `side.jpg` (2024 Saipa 131 SE — قندون, CC BY 4.0), `wheel-closeup.jpg` (crop of that side photo showing the 13-inch steel wheel and small hubcap), `straight-front.jpg` (Kia-badged Pride sedan in Iran — Milad Mosapoor, Attribution), `front-34-left.jpg` (Pride GLXi sedan — auoob-farabi / Mr.choppers, CC BY 3.0). All are public-road Commons photos, no game screenshots.
+
+| item | value | source |
+| ---- | ----- | ------ |
+| length | 3.935 m | fa Wikipedia (Pride sedan infobox) |
+| width | 1.605 m | fa Wikipedia |
+| height | 1.455 m | fa Wikipedia |
+| wheelbase | 2.345 m (axles −1.21 / +1.135) | fa Wikipedia |
+| tyres | 165/65 R13 front and rear (`WR = 0.27275`, rim 0.1651) | car.ir 131 SE specification sheet |
+| kerb weight | 915 kg | car.ir 131 SE |
+| ground clearance | **≈160 mm, unverified for the 131 SE** | WA-platform figure (Kia Pride / Ford Festiva); not listed on car.ir's 131 SE sheet or the fa Wikipedia infobox. Rocker is modelled at 0.19 m, bumper lips at 0.16–0.19 m. |
+
+Compared with the Soren, the Pride is 0.60 m shorter, 0.115 m narrower, has a 0.326 m shorter wheelbase, and rides on smaller 13-inch wheels with taller body proportions.
+
+### Geometry — parts, lamps, cabin
+
+- **Body shell:** longitudinal profile functions (`xMax`, `shoulderY`, `hoodY`, `deckY`, `roofY`, `edgeX`, `edgeY`, `sideX`, `topRowX`) drive curved side shells with rolled arch lips (`ARCH = 0.318`), a flat bonnet, a strong shoulder crease, a boxy cabin set forward with upright windscreen/rear glass and a thin C-pillar, a short boot with trailing lip, and bumper-profile lofts front and rear. Arch liners and an underbody pan close the gap beneath the sills.
+- **Front face and grille:** squared-off nose with a wide, shallow body-colour grille surround, dark backing and **two horizontal chrome bars**; small blank black plate holder on the bumper; narrow lower slot in the dark plastic bumper; blank oval badge area (no badge).
+- **Head lamps:** broad rectangular units with clear main lens, lit reflector field, warm position strip and amber outer corner/indicator chamber; clear lens mesh over the lit cells.
+- **Tail lamps:** rectangular corner units with red lens field, clear reverse window, amber hazard layer on the corner wrap, lit reflector cells and dark housing; boot-lid section is plain paint (no light bar), matching the 131 SE. Brake, reverse and hazard follow the same `roll()` interface as Soren.
+- **Wheels:** 13-inch steel rims (`prideWheel`) with dark barrel, bright steel rim lip, brake drum, four lug positions and small silver-grey 5-slot hubcaps; 165/65R13 tyre profile with plain sidewall. Traffic copies use 12-segment static wheels.
+- **Details:** black door handles and rubbing strips, amber side repeaters, fuel door on the left rear quarter, black mirrors, roof antenna near the front of the roof, single exhaust tip on the left, underbody pan and dark sill/rocker.
+- **Cabin (exterior views only; the in-car camera still uses `src/cabin.js`):** grey dashboard, instrument binnacle, centre stack with radio and A/C controls, manual gear lever and handbrake, three-spoke steering wheel, two front seats with separate headrests, rear bench, door cards, headliner, rear-view mirror, sun visors, parcel shelf and high-mount stop lamp.
+
+### Budget (measured in `test.mjs` and `refs/measure-pride.mjs`)
+
+| mesh | triangles |
+| ---- | --------- |
+| paint shell | 5 322 |
+| trim (body only; tyres and dark wheel parts are in the wheel hubs) | 2 292 |
+| chrome (body only) | 84 |
+| glass | 428 |
+| lamp lenses | 120 |
+| lit lamp interiors / reflectors / lit lens colours | 284 |
+| interior | 2 168 |
+| body subtotal (7 material meshes) | 10 698 |
+| 4 player wheel hubs | 4 × 788 = 3 152 |
+| 2 number-plate label planes | 4 |
+| baked ground-shadow plane | 2 |
+| brake / reverse / hazard layers (hidden unless active) | 32 / 12 / 32 |
+| **player's car total** | **13 932** (visible at rest 13 856) — **9 348 below Soren's 23 280**, under the 23 280 cap |
+| traffic / parked Pride (no interior, static wheels merged into trim/chrome) | **11 854** total including the far LOD; visible body 11 254 + shadow 2 = **11 256** |
+| far LOD (`prideFar`, one vertex-colour Lambert mesh, hidden in parked/pride) | **598** (below Soren's 610) |
+
+**Draw calls** (visible meshes at rest, counted in `refs/measure-pride.mjs`): **14 for the player's car** — 7 material meshes (paint, trim, chrome, glass, lens, lit, interior), 2 number-plate label planes, 4 wheel hub meshes and 1 baked ground-shadow plane; plus up to 3 hidden dynamic lamp meshes when braking / reversing / hazards are active. **7 per traffic copy** (6 body meshes including merged static wheels + shadow plane). **1 mesh** for the far LOD, which replaces the traffic chassis beyond the quality distance.
+
+### Verification
+
+| command | result |
+| ------- | ------ |
+| `node --check src/pride.js` | pass |
+| `npm test` | **pass, exit 0**; includes a new Pride check (finite parts, symmetry, 3.935 × 1.605 × 1.455 m proportions, 13-inch wheels, wheelbase 2.345, clearcoat, brake/reverse/hazard response, deformation, traffic clone, far LOD, triangle cap) and reports 13 932 triangles |
+| `npm run build` | pass (exit 0); output included `public/samples.bin 803 664 bytes` and a rebuilt `public/app.js` (1.0 MB). Build output in `public/` was restored/removed before committing, as the built files are not part of the source change. |
+
+`refs/measure-pride.mjs` and `refs/preview-pride.mjs` are local dev helpers; see `refs/pride/NOTES.md` for the reference sources.
+
+### Renders (software rasteriser, local `refs/renders/`)
+
+Offline renders were made with the Pride version of the Node software rasteriser (`refs/preview-pride.mjs`) from the same camera angles as Soren's renders, saved with a `pride-` prefix so Soren's images are kept:
+
+- `refs/renders/pride-rear-centre.png` — rear centre
+- `refs/renders/pride-front-34-left.png` — front 3/4 left (camera at the car's front-left)
+- `refs/renders/pride-front-34-right.png` — front 3/4 right
+- `refs/renders/pride-front-straight.png` — straight-on front
+- `refs/renders/pride-night-city-driving.png` — night city driving (front 3/4)
+- `refs/renders/pride-side-check.png` — extra side-profile check
+
+As with Soren, the preview paints its own night backdrop and is **not the game renderer**: real Three.js materials, clearcoat reflections, transparency sorting, shadows and lamp brightness were not seen in-game.
+
+### What still differs from the photos
+
+- The shell remains a clean curved-shell approximation: bumper faces show broad soft radii and faceting, wheel-arch lips and shut lines are surface strips rather than true gaps, and the boot/quarter and bumper-to-body transitions are simpler than the real pressings.
+- The rectangular lamps read as clean blocks with a bright reflector field; the real units have finer ribbing, a deeper amber corner chamber and more sculpted reflector detail. Clear lenses read flat/pearl in the software preview.
+- The grille is two chrome bars over a dark field inside a body-colour surround; the real 131 SE has slightly deeper bars and a fine mesh texture behind them, and the lower bumper slot is simpler than the real pressing.
+- Steel wheels approximate the real rim/hubcap profile; the hubcap's five slots are visible but the real cap has a more domed profile and finer stamping. Tyre sidewalls are plain.
+- Mirrors, door handles and rubbing strips are simple shapes; the real car's mirror base and door-handle recesses are more detailed.
+- The interior is deliberately low-poly (blocky dash, seats and controls) and was only checked through the windows / software preview.
+- The roof and flat panels can read grey in the software preview because of its Fresnel/environment approximation; this is a preview shading issue, not verified in WebGL.
+- No badges or readable text are present as required. Plate holders are blank geometry; the game still overlays its existing fictional `tagCar` plates at runtime.
+- The night shot is a synthetic software backdrop, not the game city, with no real traffic, weather or dynamic shadows.
+- **Unverified:** ground clearance for the 131 SE specifically, exact wheel offset/rim width, track width, plan-view body shape and the real 131 SE brochure/body drawings.
+
 
 ### Renders (software rasteriser, local `refs/`)
 
@@ -140,9 +232,11 @@ The preview paints its own night backdrop (skyline, lit windows, lamp bokeh, wet
 - Ground clearance figure for the Soren Plus.
 - Exact wheel offsets / rim width (ET) for the 15" eight-spoke alloy.
 - Official IKCO Soren Plus brochure or body repair manual (panel gaps, lamp part shapes).
+- Pride 131 SE: a citable ground-clearance figure specific to the 131 SE (the 160 mm used is the WA-platform figure, not confirmed on car.ir or Wikipedia), track width, exact wheel offset/rim width (ET), and plan/side dimensioned drawings.
 
 ## Next steps
 
-1. Look at id 8 in a real browser / the game: check paint and clearcoat, lamp brightness at night, hazard/brake/reverse layers, plate label fit on the blank holders, and roof shading; tune materials if needed.
-2. Apply the same `Part`-builder approach to the remaining cars in order: 0 پراید, 1/7 پژو ۴۰۵, 3 سمند, 2 پژو ۲۰۶, 4 پیکاپ; bikes afterwards. (The earlier Pride 131 rebuild was superseded and `src/pride.js` does not exist; do not resume it unless asked.)
-3. Extend this file with each vehicle's references, budget and checks.
+1. Look at Pride id 0 in a real browser / the game on `feat/vehicles-pride`: check stance (should sit higher on 13-inch wheels), paint and clearcoat, lamp brightness at night, hazard/brake/reverse layers, plate label fit on the blank holders, and roof shading; tune materials if needed.
+2. Decide whether to merge `feat/vehicles-pride` into `feat/vehicles-soren` / preview it; it is local-only and not merged or published.
+3. Apply the same `Part`-builder approach to the remaining cars in order: 1/7 پژو ۴۰۵, 3 سمند, 2 پژو ۲۰۶, 4 پیکاپ; bikes afterwards.
+4. Extend this file with each vehicle's references, budget and checks.

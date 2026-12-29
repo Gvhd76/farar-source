@@ -383,6 +383,108 @@ assert.deepEqual(
     player,
   )
 }
+{
+  // Pride 131: self-contained curved shell on the Soren pattern, kept below the Soren budget.
+  const { prideGeometry } = await import('./src/pride.js')
+  const part = prideGeometry(0xe8ecef, { dynamic: true })
+  for (const name of ['paint', 'trim', 'chrome', 'glass', 'lens', 'lit', 'interior']) {
+    assert(part.parts[name].p.length > 0, name)
+    assert(part.parts[name].p.every(Number.isFinite), name)
+    assert(part.parts[name].i.length % 3 === 0, name)
+  }
+  assert(part.stop.p.length > 0 && part.reverse.p.length > 0 && part.blink.p.length > 0)
+  const mirror = (P) => {
+    const cell = (x, y, z) => `${Math.round(x * 500)},${Math.round(y * 500)},${Math.round(z * 500)}`
+    const set = new Set()
+    for (let i = 0; i < P.p.length; i += 3) set.add(cell(P.p[i], P.p[i + 1], P.p[i + 2]))
+    let ok = 0
+    for (let i = 0; i < P.p.length; i += 3) {
+      const [x, y, z] = [P.p[i], P.p[i + 1], P.p[i + 2]]
+      let hit = false
+      for (let dx = -1; dx <= 1 && !hit; dx++)
+        for (let dy = -1; dy <= 1 && !hit; dy++)
+          for (let dz = -1; dz <= 1 && !hit; dz++)
+            hit = set.has(
+              `${Math.round(-x * 500) + dx},${Math.round(y * 500) + dy},${Math.round(z * 500) + dz}`,
+            )
+      if (hit) ok++
+    }
+    return ok / (P.p.length / 3)
+  }
+  assert(mirror(part.parts.paint) > 0.98, 'Pride paint symmetry')
+  assert(mirror(part.parts.glass) > 0.9, 'Pride glass symmetry')
+  assert(mirror(part.parts.lit) > 0.95, 'Pride lamp symmetry')
+  // real Pride dimensions: about 3.935 m long, 1.605 m wide, 1.455 m tall
+  let x0 = 9,
+    x1 = -9,
+    z0 = 9,
+    z1 = -9
+  const all = [...Object.values(part.parts), part.stop, part.reverse, part.blink]
+  for (const P of all)
+    for (let i = 0; i < P.p.length; i += 3) {
+      x0 = Math.min(x0, P.p[i])
+      x1 = Math.max(x1, P.p[i])
+      z0 = Math.min(z0, P.p[i + 2])
+      z1 = Math.max(z1, P.p[i + 2])
+    }
+  // roof height is read from the painted shell (the trim includes the antenna above it)
+  let by1 = -9
+  for (let i = 1; i < part.parts.paint.p.length; i += 3)
+    by1 = Math.max(by1, part.parts.paint.p[i])
+  assert(x1 - x0 < 1.95 && x1 - x0 > 1.7, 'Pride width with mirrors ' + (x1 - x0))
+  assert(z1 - z0 > 3.85 && z1 - z0 < 4.03, 'Pride length ' + (z1 - z0))
+  assert(Math.abs(by1 - 1.455) < 0.025, 'Pride roof height ' + by1)
+  const car = automobile(0, 0xe8ecef, false, true)
+  const { wheels, chassis, brakeLight, roll, deform, hazards } = car.userData
+  assert.equal(wheels.length, 4)
+  assert(Math.abs(wheels[0].hub.position.y - 0.27275) < 0.01, 'Pride 13-inch wheel radius')
+  assert(Math.abs(wheels[1].hub.position.z - wheels[0].hub.position.z - 2.345) < 0.02, 'Pride wheelbase')
+  assert.equal(wheels[0].hub.position.x, -0.69)
+  assert.equal(wheels[2].hub.position.x, 0.68)
+  const coat = chassis.children.find((m) => m.material?.clearcoat > 0.5)
+  assert(coat && coat.material.clearcoatRoughness < 0.12, 'Pride clearcoat paint')
+  assert(brakeLight && brakeLight.visible === false)
+  roll(1, 0.2, true, false)
+  assert.equal(brakeLight.visible, true)
+  roll(1, 0, false, true)
+  assert.equal(brakeLight.visible, false)
+  assert.equal(hazards.visible, false)
+  roll(1, 0, false, false, 0, 0, false, true)
+  assert.equal(hazards.visible, true)
+  hazards.visible = false
+  assert.equal(typeof deform, 'function')
+  deform(20, 1)
+  car.traverse((child) => {
+    if (!child.geometry) return
+    for (const attr of Object.values(child.geometry.attributes))
+      assert.ok(attr.array.every(Number.isFinite), 'Pride ' + attr.name)
+  })
+  const parked = automobile(0, 0xe8ecef)
+  assert.equal(parked.userData.townCar, true)
+  assert(parked.children[2].visible === false)
+  let playerTris = 0,
+    parkedTris = 0,
+    farTris = 0
+  const tri = (o) => (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3
+  car.traverse((o) => {
+    if (o.geometry) playerTris += tri(o)
+  })
+  parked.children[0].traverse((o) => {
+    if (o.geometry) parkedTris += tri(o)
+  })
+  parked.children[2].traverse((o) => {
+    if (o.geometry) farTris += tri(o)
+  })
+  assert(playerTris > 8000 && playerTris < 23280, 'Pride player triangles ' + playerTris)
+  assert(parkedTris < playerTris, 'Pride traffic below player ' + parkedTris)
+  assert(farTris > 300 && farTris < 610, 'Pride far LOD ' + farTris)
+  console.log(
+    'PASS Pride shell, symmetry, dimensions, 13-inch wheels, lamps, deformation, traffic and far LOD, triangles',
+    playerTris,
+    parkedTris,
+    farTris,
+  )
+}
 const upgraded = restoreState({
   owned: [0, 1, 4, 5, 6],
   vehicle: 4,
