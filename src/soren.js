@@ -100,12 +100,12 @@ const C = {
   reflector: 0xdfe7ee,
   reflectorHi: 0xf8fbff,
   lampWarm: 0xfff0cd,
-  fabric: 0x55565c,
-  fabricHi: 0x67686e,
-  leather: 0x2a2a2e,
-  dash: 0x191a1e,
-  dashHi: 0x27282d,
-  headliner: 0xa39f96,
+  fabric: 0x5b5d63,
+  fabricHi: 0x6d6f76,
+  leather: 0x2b2b30,
+  dash: 0x3b3d42,
+  dashHi: 0x51545a,
+  headliner: 0xa9a69d,
   carpet: 0x222327,
   mirror: 0x9fb6c5,
 }
@@ -127,12 +127,12 @@ const shoulderY = spline([
   [-0.5, 0.986],
   [0, 1.0],
   [0.5, 1.01],
-  [1.0, 1.024],
-  [1.3, 1.04],
-  [1.57, 1.056],
-  [1.75, 1.05],
-  [1.95, 1.03],
-  [2.12, 0.996],
+  [1.0, 1.018],
+  [1.3, 1.028],
+  [1.57, 1.04],
+  [1.75, 1.046],
+  [1.95, 1.038],
+  [2.12, 1.016],
 ])
 const hoodY = spline([
   [-2.16, 0.852],
@@ -144,11 +144,11 @@ const hoodY = spline([
   [-0.88, 0.986],
 ])
 const deckY = spline([
-  [1.57, 1.076],
-  [1.66, 1.068],
-  [1.9, 1.05],
-  [2.03, 1.032],
-  [2.12, 1.014],
+  [1.57, 1.07],
+  [1.66, 1.063],
+  [1.9, 1.052],
+  [2.03, 1.044],
+  [2.12, 1.025],
 ])
 // Cabin centreline (windscreen, roof, rear glass).
 const roofY = spline([
@@ -160,11 +160,12 @@ const roofY = spline([
   [0.1, 1.452],
   [0.4, 1.46],
   [0.65, 1.452],
-  [0.8, 1.438],
+  [0.8, 1.442],
   [0.95, 1.414],
-  [1.15, 1.317],
-  [1.37, 1.198],
-  [1.57, 1.08],
+  [1.12, 1.305],
+  [1.3, 1.19],
+  [1.45, 1.105],
+  [1.57, 1.07],
 ])
 // Half width of the top band (roof edge / A-pillar / C-pillar inner edge).
 const edgeX = spline([
@@ -174,10 +175,11 @@ const edgeX = spline([
   [-0.1, 0.644],
   [0.2, 0.662],
   [0.55, 0.666],
-  [0.8, 0.65],
-  [0.95, 0.626],
-  [1.25, 0.688],
-  [1.57, 0.74],
+  [0.8, 0.645],
+  [0.95, 0.622],
+  [1.2, 0.665],
+  [1.4, 0.705],
+  [1.57, 0.73],
 ])
 // Height of the roof edge line (window tops / glass side edges).
 const edgeY = spline([
@@ -188,10 +190,11 @@ const edgeY = spline([
   [-0.1, 1.398],
   [0.2, 1.42],
   [0.55, 1.422],
-  [0.8, 1.406],
-  [0.95, 1.378],
-  [1.25, 1.242],
-  [1.57, 1.062],
+  [0.8, 1.402],
+  [0.95, 1.372],
+  [1.15, 1.26],
+  [1.37, 1.13],
+  [1.57, 1.045],
 ])
 
 // ============================ mesh builder ============================
@@ -361,15 +364,19 @@ function addSide(parts, s, color) {
 
 function addHood(parts, color) {
   const zs = seq(ZFC, -0.878, 14)
-  const us = [-1, -0.88, -0.74, -0.58, -0.42, -0.26, -0.1, 0.1, 0.26, 0.42, 0.58, 0.74, 0.88, 1]
+  const us = [-1, -0.88, -0.72, -0.58, -0.5, -0.44, -0.38, -0.3, -0.18, 0, 0.18, 0.3, 0.38, 0.44, 0.5, 0.58, 0.72, 0.88, 1]
   const rows = zs.map((z) => {
     const yc = hoodY(z),
       cr = yc - shoulderY(z),
       xw = topRowX(z)
     return us.map((u) => {
       const x = u * xw
-      const cx = lerp(0.36, 0.5, (z + 2.1) / 1.22)
-      const ridge = 0.006 * exp(-(((abs(x) - cx) / 0.04) ** 2)) * (1 - sstep(0.82, 1, abs(u)))
+      // Two hood creases run from the cowl to the grille and converge slightly forward.
+      const cx = lerp(0.355, 0.505, clamp((z + 2.105) / 1.225))
+      const ridge =
+        (0.011 * exp(-(((abs(x) - cx) / 0.032) ** 2)) -
+          0.003 * exp(-(((abs(x) - cx - 0.075) / 0.05) ** 2))) *
+        (1 - sstep(0.88, 1, abs(u)))
       const y = yc - cr * abs(u) ** 2.3 + ridge
       return [x, y, z, 1 - 0.1 * sstep(0.6, 1, abs(u))]
     })
@@ -454,11 +461,11 @@ const faceZ = (x) => ZFC - BOWF * (1 - (x / XFF) ** 2)
 const rearZ = (x) => ZRC + BOWR * (1 - (x / XFR) ** 2)
 const faceTop = (u) =>
   hoodY(ZFC) - (hoodY(ZFC) - shoulderY(ZFC)) * min(1, (abs(u) * XFF) / topRowX(ZFC)) ** 2.3
-const GRILLE = { top: 0.842, bot: 0.634, hwTop: 0.305, hwBot: 0.26 }
+const GRILLE = { top: 0.846, bot: 0.704, hwTop: 0.395, hwBot: 0.34 }
 const gwAt = (y) => lerp(GRILLE.hwBot, GRILLE.hwTop, clamp((y - GRILLE.bot) / (GRILLE.top - GRILLE.bot)))
 function addFrontFace(parts, color) {
-  const us = seq(-1, 1, 36)
-  const vs = seq(0, 1, 9)
+  const us = seq(-1, 1, 32)
+  const vs = seq(0, 1, 11)
   const rows = vs.map((v) =>
     us.map((u) => {
       const x = u * XFF
@@ -507,26 +514,31 @@ function roundPoly(poly, r, n = 5) {
 }
 function addGrille(parts) {
   const { top, bot, hwTop, hwBot } = GRILLE
+  // Soren Plus: wide, shallow trapezoid with rounded corners, chrome surround and three chrome bars.
   const loop = roundPoly(
     [
-      [-hwTop, top],
-      [hwTop, top],
-      [hwBot, bot],
-      [-hwBot, bot],
+      [-(hwTop - 0.025), top],
+      [hwTop - 0.025, top],
+      [hwTop, top - 0.03],
+      [hwBot, bot + 0.03],
+      [hwBot - 0.03, bot],
+      [-(hwBot - 0.03), bot],
+      [-hwBot, bot + 0.03],
+      [-hwTop, top - 0.03],
     ],
-    0.03,
-    4,
+    0.022,
+    3,
   )
   // internal face depth used to place bars and backing
   const zAt = (x, y, dz) => faceZ(x) + 0.02 + dz
   // chrome surround: profiled ring
   const prof = [
-    [0.022, -0.004],
-    [0.02, -0.018],
-    [0.009, -0.027],
-    [-0.008, -0.027],
-    [-0.018, -0.018],
-    [-0.02, 0.02],
+    [0.034, -0.004],
+    [0.031, -0.018],
+    [0.02, -0.03],
+    [0.0, -0.032],
+    [-0.014, -0.024],
+    [-0.018, 0.02],
   ]
   const rows = prof.map(([dn, dz]) => {
     const row = []
@@ -539,10 +551,9 @@ function addGrille(parts) {
       const l = Math.hypot(tx, ty) || 1
       tx /= l
       ty /= l
-      // outward normal of the loop (clockwise polygon in x,y seen from the front)
       let nx = -ty,
         ny = tx
-      if (nx * (p[0] - 0) + ny * (p[1] - (top + bot) / 2) < 0) {
+      if (nx * p[0] + ny * (p[1] - (top + bot) / 2) < 0) {
         nx = -nx
         ny = -ny
       }
@@ -553,54 +564,42 @@ function addGrille(parts) {
     return row
   })
   parts.chrome.grid(rows, C.chrome, true)
-  // dark backing inside the opening (three rings following the frame)
+  // dark recessed backing inside the opening
   {
     const cy = (top + bot) / 2
-    const rows = []
+    const back = []
     for (const f of [0.02, 0.5, 0.985]) {
       const row = []
       for (let i = 0; i <= loop.length; i++) {
         const p = loop[i % loop.length]
         const x = p[0] * f,
           y = cy + (p[1] - cy) * f
-        row.push([x, y, faceZ(x) + 0.038])
+        row.push([x, y, faceZ(x) + 0.036])
       }
-      rows.push(row)
+      back.push(row)
     }
-    parts.trim.grid(rows, C.black, true)
+    parts.trim.grid(back, C.under, true)
   }
-  // mesh bars: 5 horizontal, 13 vertical, slightly proud of the backing
-  const bar = (x0, y0, x1, y1) => {
-    const xs = seq(x0, x1, 4)
-    const m = (x, y, dz) => [x, y, faceZ(x) + 0.036 + dz]
-    const w = 0.007
-    if (abs(x0 - x1) < 1e-6) {
-      // vertical bar
-      parts.trim.grid(
-        [
-          [m(x0 - w, y0, 0.004), m(x0 + w, y0, 0.004)],
-          [m(x0 - w, y1, 0.004), m(x0 + w, y1, 0.004)],
-        ],
-        C.steel,
-        true,
-      )
-    } else {
-      parts.trim.grid(
-        [seq(x0, x1, 4).map((x) => m(x, y0 - w, 0.004)), seq(x0, x1, 4).map((x) => m(x, y0 + w, 0.004))],
-        C.plastic,
-        true,
-      )
-    }
+  // three chrome horizontal bars over dark gaps
+  for (const f of [0.2, 0.5, 0.8]) {
+    const y = lerp(bot, top, f)
+    const hw = gwAt(y) - 0.035
+    const xs = seq(-hw, hw, 10)
+    const half = f === 0.5 ? 0.009 : 0.008
+    parts.chrome.grid(
+      [xs.map((x) => [x, y - half, faceZ(x) + 0.03]), xs.map((x) => [x, y + half, faceZ(x) + 0.03])],
+      C.chrome,
+      true,
+    )
   }
-  for (let i = 0; i < 5; i++) {
-    const y = lerp(bot + 0.02, top - 0.02, i / 4)
-    bar(-gwAt(y) + 0.012, y, gwAt(y) - 0.012, y)
-  }
-  for (let i = -6; i <= 6; i++) {
-    const x = i * 0.042
-    const yb = bot + 0.012,
-      yt = top - 0.012
-    if (abs(x) < gwAt(yb) - 0.014) bar(x, yb, x, yt)
+  // black vertical dividers behind the bars give the grille depth
+  for (const x of [-0.24, -0.12, 0, 0.12, 0.24]) {
+    const xs = [-0.006, 0.006].map((dx) => x + dx)
+    parts.trim.grid(
+      [xs.map((xx) => [xx, bot + 0.018, faceZ(xx) + 0.034]), xs.map((xx) => [xx, top - 0.018, faceZ(xx) + 0.034])],
+      C.black,
+      true,
+    )
   }
 }
 
@@ -653,25 +652,37 @@ const BP = {
 }
 const bumpN = table(BP.q, BP.n)
 const frontBumpTop = spline([
-  [0, 0.612],
-  [0.3, 0.618],
-  [0.45, 0.646],
-  [0.6, 0.694],
-  [0.69, 0.735],
-  [0.78, 0.722],
-  [0.868, 0.65],
+  [0, 0.625],
+  [0.3, 0.633],
+  [0.45, 0.652],
+  [0.6, 0.678],
+  [0.69, 0.692],
+  [0.78, 0.668],
+  [0.868, 0.618],
 ])
 const rearBumpTop = spline([
-  [0, 0.63],
-  [0.35, 0.632],
-  [0.55, 0.638],
-  [0.7, 0.648],
-  [0.8, 0.64],
-  [0.868, 0.625],
+  [0, 0.632],
+  [0.35, 0.634],
+  [0.55, 0.64],
+  [0.7, 0.652],
+  [0.8, 0.642],
+  [0.868, 0.622],
 ])
 // Build one bumper shell from a half contour. Returns point sampler (x, y, extra) on the painted face.
 function addBumper(parts, path, topFn, opt) {
-  const { nMax, nScaleFn, yBot, col, lowerDark = 0.0, flip } = opt
+  const {
+    nMax,
+    nScaleFn,
+    yBot,
+    col,
+    lowerDark = 0.0,
+    flip,
+    faceFn = faceZ,
+    faceBow = BOWF,
+    faceLim = XFF,
+    faceNx = 1,
+    faceNz = -1,
+  } = opt
   // mirror to full width
   const full = []
   for (let i = path.length - 1; i >= 1; i--) full.push({ ...path[i], x: -path[i].x, nx: -path[i].nx })
@@ -717,11 +728,11 @@ function addBumper(parts, path, topFn, opt) {
     if (abs(x) <= XFF + 0.001) best = path[0]
     // locate on face
     let entry = null
-    if (abs(x) <= XFF) {
-      const u = abs(x) / XFF
-      const d = (2 * BOWF * u) / XFF
+    if (abs(x) <= faceLim) {
+      const u = abs(x) / faceLim
+      const d = (faceNx * 2 * faceBow * u) / faceLim
       const l = Math.hypot(d, 1)
-      entry = { x: abs(x), z: faceZ(abs(x)), nx: d / l, nz: -1 / l }
+      entry = { x: abs(x), z: faceFn(abs(x)), nx: d / l, nz: faceNz / l }
     } else {
       // find by x among corner/side
       let bd2 = 1e9
@@ -752,9 +763,9 @@ function addFrontBumper(parts, color, lit, lens) {
   const path = frontPlan(-1.735)
   const nScale = (p) => (p.nz < -0.9 ? lerp(1.0, 0.86, clamp(abs(p.x) / XFF)) : p.nz > 0.2 ? 0.44 : 0.58)
   const sample = addBumper(parts, path, frontBumpTop, {
-    nMax: 0.094,
+    nMax: 0.087,
     nScaleFn: nScale,
-    yBot: 0.178,
+    yBot: 0.19,
     col: color,
     lowerDark: 2,
     flip: false,
@@ -771,56 +782,32 @@ function addFrontBumper(parts, color, lit, lens) {
     )
     part.grid(g, col, true)
   }
-  // center intake: dark panel with slats and body-coloured dividers
-  slot(-0.262, 0.262, 0.326, 0.43, 0.002, C.under, parts.trim, 2)
-  for (const y of [0.36, 0.395])
-    slot(-0.252, 0.252, y - 0.007, y + 0.007, 0.005, C.plasticHi, parts.trim, 1)
-  for (const x of [-0.13, 0, 0.13]) slot(x - 0.07, x + 0.07, 0.33, 0.428, 0.004, color, parts.paint, 2)
-  for (const x of [-0.13, 0, 0.13]) {
-    slot(x - 0.062, x + 0.062, 0.336, 0.422, 0.006, C.under, parts.trim, 1)
-  }
-  // fog lamp units
+  // wide lower intake outline with dark mesh and two horizontal slats
+  slot(-0.365, 0.365, 0.283, 0.408, 0.002, C.under, parts.trim, 3)
+  for (const y of [0.318, 0.352, 0.386])
+    slot(-0.352, 0.352, y - 0.007, y + 0.007, 0.005, C.plasticHi, parts.trim, 1)
+  for (const x of [-0.19, 0, 0.19]) slot(x - 0.006, x + 0.006, 0.29, 0.402, 0.006, C.plastic, parts.trim, 2)
+  // a body-coloured lip breaks the top edge of the intake at each corner
+  for (const s of [-1, 1]) slot(s * 0.37, s * 0.405, 0.283, 0.408, 0.006, color, parts.paint, 2)
+  // rectangular fog lamp housings low in the bumper corners
   for (const s of [-1, 1]) {
-    const cx = s * 0.585,
-      cy = 0.36
-    slot(s * 0.585 - 0.068, s * 0.585 + 0.068, 0.316, 0.406, 0.0015, C.black, parts.trim, 2)
-    const p = sample(cx, cy)
-    const nx = p[3],
-      nz = p[4]
-    // dark bezel, reflector, lens
-    const ring = (part, col, r, dz, seg = 14, yOff = 0) => {
-      const tx = nz,
-        tz = -nx
-      const c = part.v(p[0] + nx * dz, cy + yOff, p[2] + nz * dz, col)
-      const first = part.p.length / 3
-      for (let i = 0; i <= seg; i++) {
-        const a = (i / seg) * PI * 2
-        part.v(
-          p[0] + nx * dz + tx * cos(a) * r,
-          cy + yOff + sin(a) * r,
-          p[2] + nz * dz + tz * cos(a) * r,
-          col,
-        )
-      }
-      for (let i = 0; i < seg; i++) part.tri(c, first + i, first + i + 1)
-    }
-    ring(parts.trim, C.black, 0.058, 0.002)
-    ring(parts.trim, C.plastic, 0.048, 0.003)
-    ring(lit, C.reflector, 0.036, 0.004)
-    ring(lit, C.reflectorHi, 0.018, 0.005)
-    ring(lens, 0xc3cdd5, 0.04, 0.011)
+    const cx = s * 0.565
+    slot(cx - 0.072, cx + 0.072, 0.333, 0.407, 0.0015, C.black, parts.trim, 2)
+    slot(cx - 0.059, cx + 0.059, 0.343, 0.397, 0.004, C.reflector, lit, 2)
+    slot(cx - 0.047, cx + 0.047, 0.35, 0.39, 0.0055, C.reflectorHi, lit, 1)
+    slot(cx - 0.062, cx + 0.062, 0.34, 0.4, 0.008, C.chrome, parts.trim, 2)
+    slot(cx - 0.055, cx + 0.055, 0.347, 0.394, 0.011, 0xc3cdd5, lens, 2)
   }
-  // narrow side slots beside the intake
-  for (const s of [-1, 1]) slot(s * 0.36, s * 0.5, 0.385, 0.408, 0.002, C.under, parts.trim, 1)
-  // plate mount frame (front label is at z = -2.261)
-  const px = 0.27,
-    py0 = 0.492,
-    py1 = 0.634,
-    pz = -2.254
-  parts.trim.box(C.plastic, 0, (py0 + py1) / 2, pz + 0.014, px * 2, py1 - py0, 0.03)
-  parts.trim.box(C.seal, 0, (py0 + py1) / 2, pz - 0.001, px * 2 - 0.03, py1 - py0 - 0.012, 0.005)
+  // slim blank plate (front label is at z = -2.2585): no text or badge
+  const py0 = 0.503,
+    py1 = 0.625,
+    pyc = (py0 + py1) / 2
+  parts.trim.box(C.plastic, 0, pyc, -2.238, 0.5, py1 - py0 + 0.016, 0.012)
+  parts.trim.box(0xaeb4b9, 0, pyc, -2.246, 0.48, py1 - py0, 0.008)
+  parts.trim.box(C.steel, 0, py1 + 0.002, -2.249, 0.482, 0.008, 0.004)
+  parts.trim.box(C.steel, 0, py0 - 0.002, -2.249, 0.482, 0.008, 0.004)
   // two screws
-  for (const s of [-1, 1]) parts.chrome.box(C.steel, s * 0.225, 0.568, pz - 0.0045, 0.018, 0.018, 0.008)
+  for (const s of [-1, 1]) parts.chrome.box(C.steel, s * 0.2, pyc, -2.2585, 0.014, 0.014, 0.006)
   return sample
 }
 
@@ -828,39 +815,53 @@ function addRearBumper(parts, color, lit) {
   const path = rearPlan(1.735)
   const nScale = (p) => (p.nz > 0.9 ? lerp(1.0, 0.86, clamp(abs(p.x) / XFR)) : p.nz < -0.2 ? 0.44 : 0.58)
   const sample = addBumper(parts, path, rearBumpTop, {
-    nMax: 0.082,
+    nMax: 0.078,
     nScaleFn: nScale,
     yBot: 0.205,
     col: color,
     lowerDark: 2,
     flip: true,
+    faceFn: rearZ,
+    faceBow: BOWR,
+    faceLim: XFR,
+    faceNx: -1,
+    faceNz: 1,
   })
-  // reflectors in the lower corners
+  // thin horizontal red reflectors low on both bumper corners
   for (const s of [-1, 1]) {
-    const xs = seq(s * 0.56, s * 0.68, 4),
-      ys = [0.36, 0.388]
-    const g = ys.map((y) =>
-      xs.map((x) => {
-        const p = sample(x, y)
-        return [p[0] + p[3] * 0.003, p[1], p[2] + p[4] * 0.003]
-      }),
-    )
-    parts.trim.grid(
-      ys.map((y) =>
+    const xs = seq(s * 0.535, s * 0.73, 6)
+    const yEdge = (x) => {
+      const t = clamp((abs(x) - 0.535) / 0.195)
+      return [lerp(0.316, 0.326, t), lerp(0.35, 0.341, t)]
+    }
+    const band = (pad, dz) =>
+      [0, 1].map((r) =>
         xs.map((x) => {
+          const [y0, y1] = yEdge(x)
+          const y = r ? y1 + pad : y0 - pad
           const p = sample(x, y)
-          return [p[0] + p[3] * 0.001, p[1], p[2] + p[4] * 0.001]
+          return [p[0] + p[3] * dz, p[1], p[2] + p[4] * dz]
+        }),
+      )
+    parts.trim.grid(band(0.008, 0.0015), C.black, s < 0)
+    lit.grid(band(0, 0.004), 0xb01c16, s < 0)
+    lit.grid(
+      [0, 1].map((r) =>
+        xs.map((x) => {
+          const [y0, y1] = yEdge(x)
+          const y = lerp(y0 + 0.006, y1 - 0.006, r)
+          const p = sample(x, y)
+          return [p[0] + p[3] * 0.005, p[1], p[2] + p[4] * 0.005]
         }),
       ),
-      C.black,
-      s > 0,
+      0xd63024,
+      s < 0,
     )
-    lit.grid(g, 0xb01c16, s > 0)
   }
-  // small tow-hook cover and parking sensor dots
-  for (const x of [-0.46, -0.16, 0.16, 0.46]) {
-    const p = sample(x, 0.455)
-    parts.paint.disc(color, p[0] + p[3] * 0.004, p[1], p[2] + p[4] * 0.004, 0.012, p[3], p[4], 0.92, 8)
+  // round parking sensor dots across the bumper face
+  for (const x of [-0.44, -0.15, 0.15, 0.44]) {
+    const p = sample(x, 0.47)
+    parts.paint.disc(color, p[0] + p[3] * 0.004, p[1], p[2] + p[4] * 0.004, 0.011, p[3], p[4], 0.86, 8)
   }
   return sample
 }
@@ -868,7 +869,7 @@ function addRearBumper(parts, color, lit) {
 // ---- rear face ----
 function addRearFace(parts, color) {
   const us = [-1, -0.9, -0.78, -0.62, -0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45, 0.62, 0.78, 0.9, 1]
-  const ys = [0.996, 0.975, 0.95, 0.9, 0.84, 0.78, 0.72, 0.66, 0.6, 0.555]
+  const ys = [1.015, 0.99, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.56]
   const rows = ys.map((y) =>
     us.map((u) => {
       const x = u * XFR * (1 - 0.05 * sstep(0.76, 0.57, y))
@@ -877,39 +878,47 @@ function addRearFace(parts, color) {
     }),
   )
   parts.paint.grid(rows, color, true, (r, c, p) => p[3])
-  // plate recess: dark shut line, recessed tray panel and chrome brow
-  const panel = (x0, x1, y0, y1, dz, col, part, flip = false, rows = 2) => {
-    const xs = seq(x0, x1, 6),
+  // plate recess: dark shut frame, painted recess floor and a black grab strip above the plate
+  const panel = (x0, x1, y0, y1, dz, col, part, flip = true, rows = 2, k = 1) => {
+    const xs = seq(x0, x1, 8),
       yy = seq(y1, y0, rows)
     part.grid(
       yy.map((y) => xs.map((x) => [x, y, rearZ(x) + dz])),
       col,
       flip,
+      k,
     )
   }
-  panel(-0.3, 0.3, 0.622, 0.786, 0.0015, C.seal, parts.trim, true) // recess shut line frame
-  panel(-0.288, 0.288, 0.63, 0.778, 0.003, color, parts.paint, true) // painted recess floor (shaded)
-  // plate holder (label sits at z = 2.1835)
-  parts.trim.box(C.plastic, 0, 0.702, 2.166, 0.568, 0.148, 0.028)
-  parts.trim.box(C.seal, 0, 0.702, 2.1795, 0.54, 0.14, 0.004)
-  // chrome brow above the recess
-  const brow = (y, h, dz, col, part) => {
-    const xs = seq(-0.32, 0.32, 8)
-    part.grid(
-      [xs.map((x) => [x, y + h, rearZ(x) + dz]), xs.map((x) => [x, y, rearZ(x) + dz])],
-      col,
+  panel(-0.318, 0.318, 0.618, 0.798, 0.0015, C.seal, parts.trim) // recess shut line frame
+  panel(-0.306, 0.306, 0.626, 0.79, 0.003, color, parts.paint, true, 3, 0.84) // painted recess floor (shaded)
+  // slim blank plate in the recessed pad (label sits at z = 2.1835): no text or badge
+  parts.trim.box(C.plastic, 0, 0.702, 2.164, 0.505, 0.131, 0.024)
+  parts.trim.box(0xaeb4b9, 0, 0.702, 2.174, 0.482, 0.112, 0.008)
+  parts.trim.box(C.steel, 0, 0.7605, 2.177, 0.484, 0.007, 0.003)
+  parts.trim.box(C.steel, 0, 0.6435, 2.177, 0.484, 0.007, 0.003)
+  // black grab handle inside the top of the recess
+  parts.trim.box(C.black, 0, 0.776, 2.181, 0.34, 0.024, 0.024, 0.06)
+  parts.chrome.box(C.steel, 0, 0.776, 2.194, 0.075, 0.012, 0.006)
+  // raised horizontal crease across the lid face between the lamps
+  {
+    const xs = seq(-0.62, 0.62, 10)
+    parts.paint.grid(
+      [
+        xs.map((x) => [x, 0.846, rearZ(x) + 0.001]),
+        xs.map((x) => [x, 0.833, rearZ(x) + 0.007]),
+        xs.map((x) => [x, 0.818, rearZ(x) + 0.001]),
+      ],
+      color,
       true,
+      (r) => (r === 1 ? 1.04 : 1),
     )
   }
-  brow(0.798, 0.022, -0.014, C.chrome, parts.chrome)
-  brow(0.794, 0.008, -0.005, C.darkSteel, parts.trim)
   // trunk lid shut lines on the rear face and on the deck
   for (const s of [-1, 1]) {
-    // vertical shut line between the lamp inner/outer pieces is drawn by the lamps; add lower hint
     strip(
       parts.trim,
       C.seal,
-      pts(seq(0.648, 0.905, 6), (y) => [s * 0.615, y, rearZ(s * 0.615) - 0.001]),
+      pts(seq(0.63, 0.7, 4), (y) => [s * 0.615, y, rearZ(s * 0.615) + 0.001]),
       0.006,
       0.002,
       'z',
@@ -918,33 +927,45 @@ function addRearFace(parts, color) {
   strip(
     parts.trim,
     C.seal,
-    pts(seq(-0.6, 0.6, 10), (x) => [x, 0.634, rearZ(x) + 0.001]),
+    pts(seq(-0.6, 0.6, 10), (x) => [x, 0.604, rearZ(x) + 0.002]),
     0.006,
     0.002,
+  )
+  // lower lip of the boot lid, visible above the bumper
+  strip(
+    parts.paint,
+    color,
+    pts(seq(-0.62, 0.62, 10), (x) => [x, 0.612, rearZ(x) + 0.004]),
+    0.009,
+    0.004,
   )
 }
 
 function addTrunk(parts, color) {
-  const us = [-1, -0.9, -0.76, -0.58, -0.38, -0.18, 0, 0.18, 0.38, 0.58, 0.76, 0.9, 1]
+  const us = [-1, -0.92, -0.8, -0.64, -0.48, -0.3, -0.12, 0.12, 0.3, 0.48, 0.64, 0.8, 0.92, 1]
   const rows = []
+  // The crease row (1.955) is raised across the lid, then drops into the trailing lip.
   const stations = [
-    [1.56, 0],
-    [1.62, 0.005],
-    [1.74, 0.02],
-    [1.88, 0.05],
-    [2.0, 0.085],
-    [2.06, 0.115],
+    [1.57, 0, 0],
+    [1.64, 0.004, 0],
+    [1.76, 0.018, 0],
+    [1.87, 0.045, 0],
+    [1.93, 0.055, 0.004],
+    [1.955, 0.05, 0.015],
+    [1.985, 0.062, 0.008],
+    [2.035, 0.1, 0],
+    [2.075, 0.122, -0.005],
   ]
-  for (const [z, roll] of stations) {
+  for (const [z, roll, ridge] of stations) {
     const xw = z <= 2.03 ? topRowX(z) : lerp(topRowX(2.03), XFR, (z - 2.03) / 0.17)
     rows.push(
       us.map((u) => {
         const x = u * xw
         const y =
           deckY(min(z, 2.12)) -
-          (deckY(2.12) - shoulderY(2.12)) * 0 -
           (deckY(z) - shoulderY(z)) * abs(u) ** 2.3 -
-          roll * 0.22
+          roll * 0.22 +
+          ridge * (1 - 0.35 * abs(u) ** 3)
         return [x, y, z, 1 - 0.08 * sstep(0.6, 1, abs(u))]
       }),
     )
@@ -957,9 +978,9 @@ function addTrunk(parts, color) {
   ]) {
     rows.push(
       us.map((u) => {
-        const x = u * lerp(topRowX(2.06), XFR, t)
-        const z = lerp(2.06, rearZ(x), t)
-        const y = deckY(2.06) - (deckY(2.06) - shoulderY(2.06)) * abs(u) ** 2.3 - drop * 2.2
+        const x = u * lerp(topRowX(2.075), XFR, t)
+        const z = lerp(2.075, rearZ(x), t)
+        const y = deckY(2.075) - (deckY(2.075) - shoulderY(2.075)) * abs(u) ** 2.3 - drop * 2.2
         return [x, y - 0.02 * t, z]
       }),
     )
@@ -970,7 +991,7 @@ function addTrunk(parts, color) {
     strip(
       parts.trim,
       C.seal,
-      pts(seq(1.63, 2.06, 12), (z) => {
+      pts(seq(1.63, 2.08, 12), (z) => {
         const x = s * (topRowX(z) - 0.075)
         const u = abs(x) / topRowX(z)
         const y = deckY(z) - (deckY(z) - shoulderY(z)) * u ** 2.3 + 0.002
@@ -1102,8 +1123,8 @@ function addCabin(parts, color) {
     bandPatch(parts.trim, s, C.black, 0.252, 0.322, 0.238, 0.305, 0.058, 0.928, { nu: 2, nv: 4 })
     // rear door frame / quarter pillar (black)
     bandPatch(parts.trim, s, C.black, 0.975, 1.065, 0.835, 0.865, 0.058, 0.928, { nu: 2, nv: 4 })
-    // C-pillar
-    bandPatch(parts.paint, s, color, 1.185, z3, 0.935, z2, 0.058, 0.928, { nu: 5, nv: 6 })
+    // C-pillar (thinner at the belt than the base Soren)
+    bandPatch(parts.paint, s, color, 1.25, z3, 0.94, z2, 0.058, 0.928, { nu: 5, nv: 5 })
     // glass: front door, rear door, quarter (inset)
     bandPatch(parts.glass, s, C.glassLight, -0.772, 0.252, -0.223, 0.238, 0.07, 0.92, {
       nu: 8,
@@ -1117,9 +1138,9 @@ function addCabin(parts, color) {
       inset: 0.01,
       bulge: 0.009,
     })
-    bandPatch(parts.glass, s, C.glass, 1.065, 1.19, 0.865, 0.94, 0.07, 0.92, {
+    bandPatch(parts.glass, s, C.glass, 1.065, 1.245, 0.868, 0.942, 0.07, 0.92, {
       nu: 6,
-      nv: 4,
+      nv: 3,
       inset: 0.01,
       bulge: 0.009,
     })
@@ -1239,11 +1260,11 @@ function sOfX(path, x) {
 }
 
 function addHeadLamps(parts, lit, lens, blink) {
-  // contour: face x 0.335..0.69, corner arc, fender side 0.11 m
+  // Soren Plus: angular lamp beside the grille, swept up and back around the fender corner.
   const list = []
   const nf = 8
   for (let i = 0; i <= nf; i++) {
-    const x = lerp(0.335, XFF, i / nf)
+    const x = lerp(0.405, XFF, i / nf)
     const u = x / XFF
     const d = (2 * BOWF * u) / XFF
     const l = Math.hypot(d, 1)
@@ -1255,470 +1276,285 @@ function addHeadLamps(parts, lit, lens, blink) {
   }
   const za = ZFC + RCF
   for (let i = 1; i <= 5; i++) {
-    const z = lerp(za, za - 0.12, i / 5)
+    const z = lerp(za, za - 0.17, i / 5)
     list.push({ x: xMax(z), z, nx: 1, nz: 0 })
   }
   const path = pathSampler(list)
   const sCorner0 = path.acc[nf] / path.total
   const sCorner1 = path.acc[nf + 8] / path.total
+  // Inner edge drops toward the grille; the outer end tapers up the fender.
   const yBot = (s) => {
-    if (s <= sCorner0) return lerp(0.708, 0.722, s / sCorner0)
-    if (s <= sCorner1) return lerp(0.722, 0.74, (s - sCorner0) / (sCorner1 - sCorner0))
-    return lerp(0.74, 0.752, (s - sCorner1) / (1 - sCorner1))
+    if (s <= sCorner0) return lerp(0.706, 0.723, s / sCorner0)
+    if (s <= sCorner1) return lerp(0.723, 0.746, (s - sCorner0) / (sCorner1 - sCorner0))
+    return lerp(0.746, 0.768, (s - sCorner1) / (1 - sCorner1))
   }
   const yTop = (s) => {
     const p = path(s)
-    if (s <= sCorner0) return lerp(0.826, 0.816, s / sCorner0)
-    return shoulderY(p.z) - 0.018
+    if (s <= sCorner0) return lerp(0.822, 0.846, clamp(s / sCorner0) ** 0.8)
+    return shoulderY(p.z) - 0.016
   }
+  const sAmber = lerp(sCorner0, 1, 0.04)
   for (const sgn of [-1, 1]) {
-    const mirror = (s) => {
+    const wrapped = (s) => {
       const p = path(s)
       return { x: p.x * sgn, z: p.z, nx: p.nx * sgn, nz: p.nz }
     }
-    const mp = (s) => mirror(s)
-    // need a path object compatible with lampGrid: wrap
-    const wrapped = (s) => mp(s)
-    // housing backing (dark)
-    lampGrid(parts.trim, C.black, wrapped, yBot, yTop, 16, 0.0015, sgn > 0)
-    // reflector chambers
-    const sLow0 = sOfX(path, 0.4),
-      sLow1 = sOfX(path, 0.5)
-    const sHigh0 = sOfX(path, 0.525),
-      sHigh1 = sOfX(path, 0.615)
+    // black housing and dark inner bezel
+    lampGrid(parts.trim, C.black, wrapped, (s) => yBot(s) - 0.006, (s) => yTop(s) + 0.006, 18, 0.0015, sgn > 0)
+    lampGrid(parts.trim, C.plastic, wrapped, (s) => yBot(s) + 0.008, (s) => yTop(s) - 0.008, 18, 0.003, sgn > 0)
     const chamber = (s0, s1, insetY, offset, col, part = lit) => {
       const rows = []
-      for (let r = 0; r <= 3; r++) {
-        const v = r / 3,
-          row = []
-        for (let c = 0; c <= 5; c++) {
-          const s = lerp(s0, s1, c / 5),
+      for (let r = 0; r <= 2; r++) {
+        const row = []
+        for (let c = 0; c <= 6; c++) {
+          const s = lerp(s0, s1, c / 6),
             p = wrapped(s)
-          const y = lerp(yBot(s) + insetY, yTop(s) - insetY, v)
+          const y = lerp(yBot(s) + insetY, yTop(s) - insetY, r / 2)
           row.push([p.x + p.nx * offset, y, p.z + p.nz * offset])
         }
         rows.push(row)
       }
       part.grid(rows, col, sgn > 0)
     }
-    // low / high beam general reflector field
-    chamber(0.03, sCorner0 * 0.62, 0.014, 0.004, C.reflector)
-    // round reflectors (low beam inner, high beam outer)
-    const discAt = (s, vFrac, r, col, dz, part = lit) => {
+    // satin chrome reflector field behind the clear lens (so the round bowls read clearly)
+    chamber(0.025, sCorner0 * 0.86, 0.012, 0.0045, 0x8e9aa4)
+    chamber(0.04, sCorner0 * 0.24, 0.02, 0.005, 0xbfc9d1)
+    const discAt = (s, vFrac, r, col, dz) => {
       const p = wrapped(s)
       const x = p.x + p.nx * dz,
         z = p.z + p.nz * dz
       const y = lerp(yBot(s), yTop(s), vFrac)
-      // ellipse: squashed vertically to follow the lamp face
       const nx = p.nx,
         nz = p.nz,
         tx = -nz,
         tz = nx
-      const c = part.v(x, y, z, col)
-      const first = part.p.length / 3
-      const seg = 14
+      const c = lit.v(x, y, z, col)
+      const first = lit.p.length / 3
+      const seg = 12
       for (let i = 0; i <= seg; i++) {
         const a = (i / seg) * PI * 2
-        part.v(x + tx * cos(a) * r, y + sin(a) * r * 0.82, z + tz * cos(a) * r, col)
+        lit.v(x + tx * cos(a) * r, y + sin(a) * r * 0.8, z + tz * cos(a) * r, col)
       }
-      for (let i = 0; i < seg; i++) part.tri(c, first + i, first + i + 1)
+      for (let i = 0; i < seg; i++) lit.tri(c, first + i, first + i + 1)
     }
-    const sLow = sOfX(path, 0.435),
-      sHigh = sOfX(path, 0.565)
-    discAt(sLow, 0.47, 0.05, C.reflector, 0.005)
-    discAt(sLow, 0.47, 0.04, C.reflectorHi, 0.0065)
-    discAt(sLow, 0.47, 0.022, C.chrome, 0.008)
-    discAt(sHigh, 0.47, 0.046, C.reflector, 0.005)
-    discAt(sHigh, 0.47, 0.036, C.reflectorHi, 0.0065)
-    discAt(sHigh, 0.47, 0.02, C.chrome, 0.008)
-    // parking / position strip along the top inner edge
-    chamber(0.05, sCorner0 * 0.64, 0.012, 0.006, C.reflector, parts.trim)
+    // twin chrome reflector bowls (low beam inboard, high beam outboard)
+    const sLow = sOfX(path, 0.49),
+      sHigh = sOfX(path, 0.605)
+    for (const [s, r] of [
+      [sLow, 0.047],
+      [sHigh, 0.042],
+    ]) {
+      discAt(s, 0.5, r, 0x4f5a64, 0.0052)
+      discAt(s, 0.5, r * 0.9, C.reflector, 0.0058)
+      discAt(s, 0.5, r * 0.74, C.reflectorHi, 0.0068)
+      discAt(s, 0.5, r * 0.4, C.steel, 0.008)
+    }
+    // thin black divider between the low-beam and high-beam bowls
+    {
+      const sMid = sOfX(path, 0.55)
+      lampGrid(parts.trim, C.black, wrapped, (s) => yBot(s) + 0.016, (s) => yTop(s) - 0.016, 2, 0.0062, sgn > 0, {
+        u0: sMid - 0.004,
+        u1: sMid + 0.004,
+        nv: 3,
+      })
+    }
+    // slim warm position strip along the bottom of the lens
     {
       const rows = []
       for (let r = 0; r <= 1; r++) {
         const row = []
-        for (let c = 0; c <= 6; c++) {
-          const s = lerp(0.06, sCorner0 * 0.6, c / 6),
+        for (let c = 0; c <= 8; c++) {
+          const s = lerp(0.05, sCorner0 * 0.8, c / 8),
             p = wrapped(s)
-          const y = lerp(yTop(s) - 0.034, yTop(s) - 0.016, r)
-          row.push([p.x + p.nx * 0.007, y, p.z + p.nz * 0.007])
+          const y = lerp(yBot(s) + 0.01, yBot(s) + 0.02, r)
+          row.push([p.x + p.nx * 0.0065, y, p.z + p.nz * 0.0065])
         }
         rows.push(row)
       }
       lit.grid(rows, C.lampWarm, sgn > 0)
     }
-    // outer turn-signal chamber
-    chamber(sCorner0 * 0.68, 0.985, 0.012, 0.004, C.amberOff)
-    for (let i = 0; i < 4; i++) {
-      const s0 = lerp(sCorner0 * 0.68 + 0.005, 0.975, i / 4),
-        s1 = s0 + 0.012
+    // amber indicator chamber in the outer corner
+    chamber(sCorner0 * 0.86, 0.985, 0.013, 0.005, C.amberOff)
+    for (const f of [0.34, 0.66]) {
       const rows = []
       for (let r = 0; r <= 1; r++) {
         const row = []
-        for (let c = 0; c <= 2; c++) {
-          const s = lerp(s0, s1, c / 2),
+        for (let c = 0; c <= 5; c++) {
+          const s = lerp(sCorner0 * 0.87, 0.975, c / 5),
             p = wrapped(s)
-          const y = lerp(yBot(s) + 0.02, yTop(s) - 0.022, r)
-          row.push([p.x + p.nx * 0.0055, y, p.z + p.nz * 0.0055])
+          const yb = yBot(s) + 0.014,
+            yt = yTop(s) - 0.014
+          row.push([p.x + p.nx * 0.0058, lerp(yb, yt, f + r * 0.08), p.z + p.nz * 0.0058])
         }
         rows.push(row)
       }
       lit.grid(rows, C.amberRib, sgn > 0)
     }
-    if (blink) {
-      // dynamic indicator overlay across the outer chamber
-      const rows = []
-      for (let r = 0; r <= 3; r++) {
-        const row = []
-        for (let c = 0; c <= 6; c++) {
-          const s = lerp(sCorner0 * 0.68, 0.985, c / 6),
-            p = wrapped(s)
-          const y = lerp(yBot(s) + 0.012, yTop(s) - 0.012, r / 3)
-          row.push([p.x + p.nx * 0.009, y, p.z + p.nz * 0.009])
-        }
-        rows.push(row)
-      }
-      blink.grid(rows, 0xffa326, sgn > 0)
-    }
+    // dark divider between reflector field and amber corner
+    chamber(sCorner0 * 0.84, sCorner0 * 0.865, 0.008, 0.0054, C.black, parts.trim)
+    if (blink)
+      lampGrid(
+        blink,
+        0xffa326,
+        wrapped,
+        (s) => yBot(s) + 0.015,
+        (s) => yTop(s) - 0.015,
+        6,
+        0.0088,
+        sgn > 0,
+        { u0: sCorner0 * 0.86, u1: 0.985, nv: 2 },
+      )
     // clear outer lens
     lampGrid(
       lens,
       0xd9e3ea,
       wrapped,
-      (s) => yBot(s) + 0.001,
-      (s) => yTop(s) - 0.001,
+      (s) => yBot(s) + 0.004,
+      (s) => yTop(s) - 0.004,
       18,
-      0.012,
+      0.0125,
       sgn > 0,
-      { nv: 4 },
+      { u0: 0.008, u1: 0.992, nv: 3 },
     )
-    // thin dark bezel around the lamp
-    const bez = (a, b) =>
-      pts(seq(a, b, 10), (s) => {
-        const p = wrapped(s)
-        return [p.x + p.nx * 0.006, yBot(s) - 0.006, p.z + p.nz * 0.006]
-      })
-    strip(parts.trim, C.seal, bez(0, 1), 0.007, -0.002, 'x')
-    const bez2 = pts(seq(0, 1, 10), (s) => {
-      const p = wrapped(s)
-      return [p.x + p.nx * 0.006, yTop(s) + 0.006, p.z + p.nz * 0.006]
-    })
-    strip(parts.trim, C.seal, bez2, 0.007, -0.002, 'x')
   }
 }
 
 function addTailLamps(parts, lit, lens, stop, reverse, blink) {
-  // outer piece: from the shut line x=0.618 on the rear face, around the corner, onto the quarter 0.13 m
+  // Soren Plus: narrow, wide lamps. A thin red LED strip runs onto the trunk lid;
+  // the outer element wraps the corner onto the quarter and curls inward at the bottom.
+  const SHUT = 0.585
   const outerList = []
   for (let i = 0; i <= 4; i++) {
-    const x = lerp(0.618, XFR, i / 4)
+    const x = lerp(SHUT, XFR, i / 4)
     const u = x / XFR
     const d = (-2 * BOWR * u) / XFR
     const l = Math.hypot(d, 1)
     outerList.push({ x, z: rearZ(x), nx: d / l, nz: 1 / l })
   }
-  for (let i = 1; i <= 8; i++) {
-    const a = (i / 8) * (PI / 2)
+  for (let i = 1; i <= 6; i++) {
+    const a = (i / 6) * (PI / 2)
     outerList.push({ x: XFR + RCR * sin(a), z: ZRC - RCR + RCR * cos(a), nx: sin(a), nz: cos(a) })
   }
   {
     const za = ZRC - RCR
-    for (let i = 1; i <= 6; i++) {
-      const z = lerp(za, za - 0.15, i / 6)
+    for (let i = 1; i <= 5; i++) {
+      const z = lerp(za, za - 0.16, i / 5)
       outerList.push({ x: xMax(z), z, nx: 1, nz: 0 })
     }
   }
   const oPath = pathSampler(outerList)
-  const oShut = oPath.acc[4] / oPath.total
-  const oCorner1 = oPath.acc[12] / oPath.total
-  // outer: taller towards the outside, lowest at the shut line
+  const oFace = oPath.acc[4] / oPath.total
+  const oCorner = oPath.acc[10] / oPath.total
+  // Narrow unit: lower edge dips around the corner, then curls back up at the quarter tip.
   const oBot = (s) => {
-    if (s <= oShut) return 0.688
-    if (s <= oCorner1) return lerp(0.688, 0.752, (s - oShut) / (oCorner1 - oShut))
-    return lerp(0.752, 0.772, (s - oCorner1) / (1 - oCorner1))
+    if (s <= oFace) return lerp(0.804, 0.8, s / oFace)
+    if (s <= oCorner) return lerp(0.8, 0.792, (s - oFace) / (oCorner - oFace))
+    const t = (s - oCorner) / (1 - oCorner)
+    return lerp(0.792, 0.774, t) - 0.02 * sin(PI * t)
   }
   const oTop = (s) => {
-    if (s <= oCorner1) return 0.886
-    return lerp(0.886, 0.862, (s - oCorner1) / (1 - oCorner1))
+    if (s <= oFace) return lerp(0.886, 0.892, s / oFace)
+    if (s <= oCorner) return lerp(0.892, 0.889, (s - oFace) / (oCorner - oFace))
+    return lerp(0.889, 0.862, (s - oCorner) / (1 - oCorner))
   }
-  const SPLIT = 0.846
+  const CLEAR = [0.848, 0.882]
   for (const sgn of [-1, 1]) {
     const wrap = (s) => {
       const p = oPath(s)
       return { x: p.x * sgn, z: p.z, nx: p.nx * sgn, nz: p.nz }
     }
     const flip = sgn < 0
-    // housing backing
-    lampGrid(parts.trim, C.black, wrap, oBot, oTop, 22, 0.0015, flip)
-    // red section (tail / brake) with LED grid
-    {
-      const rows = []
-      for (let r = 0; r <= 3; r++) {
-        const row = []
-        for (let c = 0; c <= 22; c++) {
-          const s = c / 22,
-            p = wrap(s)
-          const y = lerp(oBot(s) + 0.006, SPLIT - 0.004, r / 3)
-          row.push([p.x + p.nx * 0.004, y, p.z + p.nz * 0.004])
-        }
-        rows.push(row)
-      }
-      lit.grid(rows, C.tail, flip)
-    }
-    // LED cell highlights in rows
-    for (let row = 0; row < 4; row++) {
-      const rows = []
-      for (let k = 0; k < 2; k++) {
-        const r = []
-        for (let c = 0; c <= 22; c++) {
-          const s = c / 22,
-            p = wrap(s)
-          const y0 = oBot(s) + 0.006 + ((SPLIT - 0.006 - oBot(s)) * (row + 0.25 + k * 0.34)) / 4
-          const v = (y0 - oBot(s)) / (oTop(s) - oBot(s))
-          r.push([p.x + p.nx * 0.0048, y0, p.z + p.nz * 0.0048, c])
-        }
-        rows.push(r)
-      }
-      // draw small dots by columns: every cell column add a highlight quad
-      void rows
-    }
-    for (let row = 0; row < 4; row++) {
-      for (let c = 1; c < 22; c++) {
-        const s0 = c / 22,
-          s1 = (c + 0.55) / 22
-        const quad = []
-        for (let k = 0; k <= 1; k++) {
-          const rr = []
-          for (let cc = 0; cc <= 1; cc++) {
-            const s = lerp(s0, s1, cc),
-              p = wrap(s)
-            const yb = oBot(s) + 0.006,
-              yt = SPLIT - 0.004
-            const y = lerp(yb, yt, (row + 0.3 + k * 0.32) / 4)
-            rr.push([p.x + p.nx * 0.0052, y, p.z + p.nz * 0.0052])
-          }
-          quad.push(rr)
-        }
-        lit.grid(quad, C.tailGrid, flip)
-      }
-    }
-    // upper band: outer part amber (turn), ribbed clear-silver look when off
-    {
-      const rows = []
-      for (let r = 0; r <= 2; r++) {
-        const row = []
-        for (let c = 0; c <= 22; c++) {
-          const s = c / 22,
-            p = wrap(s)
-          const y = lerp(SPLIT + 0.004, oTop(s) - 0.004, r / 2)
-          row.push([p.x + p.nx * 0.004, y, p.z + p.nz * 0.004])
-        }
-        rows.push(row)
-      }
-      lit.grid(rows, C.amberOff, flip)
-    }
-    for (let i = 0; i < 3; i++) {
-      const rows = []
-      for (let r = 0; r <= 1; r++) {
-        const row = []
-        for (let c = 0; c <= 20; c++) {
-          const s = lerp(0.02, 0.985, c / 20),
-            p = wrap(s)
-          const yb = SPLIT + 0.004,
-            yt = oTop(s) - 0.004
-          const row2 = r
-          const y = lerp(yb, yt, [0.2, 0.52, 0.82][i] + row2 * 0.09)
-          row.push([p.x + p.nx * 0.005, y, p.z + p.nz * 0.005])
-        }
-        rows.push(row)
-      }
-      lit.grid(rows, C.amberRib, flip)
-    }
-    if (blink)
-      lampGrid(
-        blink,
-        0xffa62a,
-        wrap,
-        () => SPLIT + 0.006,
-        (s) => oTop(s) - 0.006,
-        16,
-        0.008,
-        flip,
-        { nv: 2 },
-      )
-    // outer lens
-    lampGrid(lens, 0xd7e1e8, wrap, oBot, oTop, 22, 0.0105, flip, { nv: 4 })
-    // bezel
-    strip(
-      parts.trim,
-      C.seal,
-      pts(seq(0, 1, 16), (s) => {
-        const p = wrap(s)
-        return [p.x + p.nx * 0.006, oBot(s) - 0.006, p.z + p.nz * 0.006]
-      }),
-      0.006,
-      -0.002,
-      'x',
-    )
-    strip(
-      parts.trim,
-      C.seal,
-      pts(seq(0, 1, 16), (s) => {
-        const p = wrap(s)
-        return [p.x + p.nx * 0.006, oTop(s) + 0.005, p.z + p.nz * 0.006]
-      }),
-      0.006,
-      -0.002,
-      'x',
-    )
-    // brake overlay
+    // black housing gives a thin dark bezel around the lens
+    lampGrid(parts.trim, C.black, wrap, (s) => oBot(s) - 0.006, (s) => oTop(s) + 0.006, 16, 0.0015, flip, { nv: 3 })
+    // dark red lens field
+    lampGrid(lit, C.tail, wrap, (s) => oBot(s) + 0.006, (s) => oTop(s) - 0.006, 16, 0.004, flip, { nv: 2 })
+    // brake glow sits under the LED strips and the clear window
     if (stop)
-      lampGrid(
-        stop,
-        0xff2a20,
-        wrap,
-        (s) => oBot(s) + 0.008,
-        () => SPLIT - 0.006,
-        18,
-        0.0078,
-        flip,
-        { nv: 3 },
-      )
-  }
-
-  // inner piece on the boot lid between x=0.30 and the shut line 0.618
-  const iBot = (x) => lerp(0.744, 0.688, clamp((x - 0.3) / 0.318))
-  const iTop = () => 0.886
-  const iZ = (x) => rearZ(x)
-  for (const sgn of [-1, 1]) {
-    const flip = sgn < 0
-    // local sampler: s in 0..1 maps x from 0.3 to 0.618
-    const X = (s) => lerp(0.3, 0.618, s)
-    const wrapI = (s) => {
-      const x = X(s)
-      return { x: sgn * x, z: iZ(x), nx: 0, nz: 1 }
-    }
-    const bot = (s) => iBot(X(s))
-    const top = iTop
-    lampGrid(parts.trim, C.black, wrapI, bot, top, 10, 0.0015, flip, { u0: 0, u1: 1 })
-    // red part
-    {
-      const rows = []
-      for (let r = 0; r <= 3; r++) {
-        const row = []
-        for (let c = 0; c <= 10; c++) {
-          const s = c / 10,
-            p = wrapI(s)
-          const y = lerp(bot(s) + 0.006, SPLIT - 0.004, r / 3)
-          row.push([p.x + p.nx * 0.004, y, p.z + 0.004])
-        }
-        rows.push(row)
-      }
-      lit.grid(rows, C.tail, flip)
-    }
-    for (let row = 0; row < 4; row++)
-      for (let c = 1; c < 10; c++) {
-        const s0 = c / 10,
-          s1 = (c + 0.58) / 10
-        const quad = []
-        for (let k = 0; k <= 1; k++) {
-          const rr = []
-          for (let cc = 0; cc <= 1; cc++) {
-            const s = lerp(s0, s1, cc),
-              p = wrapI(s)
-            const yb = bot(s) + 0.006,
-              yt = SPLIT - 0.004
-            rr.push([p.x, lerp(yb, yt, (row + 0.3 + k * 0.32) / 4), p.z + 0.0052])
-          }
-          quad.push(rr)
-        }
-        lit.grid(quad, C.tailGrid, flip)
-      }
-    // clear reverse band (upper): ribbed silver backing
-    {
-      const rows = []
-      for (let r = 0; r <= 2; r++) {
-        const row = []
-        for (let c = 0; c <= 10; c++) {
-          const s = c / 10,
-            p = wrapI(s)
-          row.push([p.x, lerp(SPLIT + 0.004, top() - 0.004, r / 2), p.z + 0.004])
-        }
-        rows.push(row)
-      }
-      lit.grid(rows, C.clearBack, flip)
-    }
-    for (let i = 0; i < 3; i++) {
+      lampGrid(stop, 0xff2a20, wrap, (s) => oBot(s) + 0.007, (s) => oTop(s) - 0.007, 14, 0.0048, flip, { nv: 2 })
+    // two thin red LED strips across the element
+    for (const f of [0.34, 0.62]) {
       const rows = []
       for (let r = 0; r <= 1; r++) {
         const row = []
-        for (let c = 0; c <= 9; c++) {
-          const s = c / 9,
-            p = wrapI(s)
-          const yb = SPLIT + 0.004,
-            yt = top() - 0.004
-          row.push([p.x, lerp(yb, yt, [0.2, 0.52, 0.82][i] + r * 0.09), p.z + 0.005])
+        for (let c = 0; c <= 16; c++) {
+          const s = c / 16,
+            p = wrap(s)
+          const yb = oBot(s) + 0.012,
+            yt = oTop(s) - 0.012
+          row.push([p.x + p.nx * 0.0056, lerp(yb, yt, f + r * 0.07), p.z + p.nz * 0.0056])
+        }
+        rows.push(row)
+      }
+      lit.grid(rows, C.tailGrid, flip)
+    }
+    // clear ribbed inner window on the face section of the outer unit
+    const sC0 = 0.015,
+      sC1 = oFace * 0.97
+    lampGrid(lit, C.clearBack, wrap, () => CLEAR[0], () => CLEAR[1], 6, 0.0062, flip, { u0: sC0, u1: sC1, nv: 1 })
+    for (const f of [0.32, 0.68]) {
+      const rows = []
+      for (let r = 0; r <= 1; r++) {
+        const row = []
+        for (let c = 0; c <= 6; c++) {
+          const s = lerp(sC0, sC1, c / 6),
+            p = wrap(s)
+          row.push([p.x + p.nx * 0.0068, lerp(CLEAR[0], CLEAR[1], f + r * 0.08), p.z + p.nz * 0.0068])
         }
         rows.push(row)
       }
       lit.grid(rows, C.clearRib, flip)
     }
     if (reverse)
+      lampGrid(reverse, 0xfff8e0, wrap, () => CLEAR[0] + 0.004, () => CLEAR[1] - 0.004, 6, 0.0076, flip, { u0: sC0 + 0.02, u1: sC1 - 0.02, nv: 1 })
+    // hazard / indicator amber on the quarter wrap
+    if (blink)
       lampGrid(
-        reverse,
-        0xfff8e0,
-        wrapI,
-        () => SPLIT + 0.006,
-        () => top() - 0.006,
-        8,
-        0.008,
+        blink,
+        0xffa326,
+        wrap,
+        (s) => lerp(oBot(s) + 0.018, oTop(s) - 0.018, 0.18),
+        (s) => lerp(oBot(s) + 0.018, oTop(s) - 0.018, 0.62),
+        6,
+        0.0076,
         flip,
-        { nv: 2 },
+        { u0: lerp(oFace, 1, 0.28), u1: 0.96, nv: 1 },
       )
-    // lens
-    lampGrid(lens, 0xdce5eb, wrapI, bot, top, 10, 0.0105, flip, { nv: 4 })
-    strip(
-      parts.trim,
-      C.seal,
-      pts(seq(0, 1, 6), (s) => {
-        const p = wrapI(s)
-        return [p.x, bot(s) - 0.006, p.z + 0.006]
-      }),
-      0.006,
-      -0.002,
-      'z',
-    )
-    strip(
-      parts.trim,
-      C.seal,
-      pts(seq(0, 1, 6), (s) => {
-        const p = wrapI(s)
-        return [p.x, top() + 0.005, p.z + 0.006]
-      }),
-      0.006,
-      -0.002,
-      'z',
-    )
-    strip(
-      parts.trim,
-      C.seal,
-      pts(seq(iBot(0.3) - 0.008, iTop() + 0.006, 4), (y) => [sgn * 0.3, y, iZ(0.3) + 0.006]),
-      0.006,
-      -0.002,
-      'z',
-    )
+    // dark red outer lens
+    lampGrid(lens, 0xb77a72, wrap, (s) => oBot(s) + 0.003, (s) => oTop(s) - 0.003, 16, 0.011, flip, { u0: 0.005, u1: 0.995, nv: 2 })
+  }
+
+  // inner trunk-lid piece: a thin horizontal red LED strip
+  const X0 = 0.332,
+    X1 = SHUT
+  const iTop = 0.888
+  const iBot = (x) => lerp(0.824, 0.806, clamp((x - X0) / (X1 - X0)))
+  for (const sgn of [-1, 1]) {
+    const flip = sgn < 0
+    const wrapI = (s) => {
+      const x = lerp(X0, X1, s)
+      return { x: sgn * x, z: rearZ(x), nx: 0, nz: 1 }
+    }
+    lampGrid(parts.trim, C.black, wrapI, (s) => iBot(lerp(X0, X1, s)) - 0.005, () => iTop + 0.005, 8, 0.0015, flip, { nv: 2 })
+    lampGrid(lit, C.tail, wrapI, (s) => iBot(lerp(X0, X1, s)) + 0.005, () => iTop - 0.005, 8, 0.004, flip, { nv: 2 })
     if (stop)
-      lampGrid(
-        stop,
-        0xff2a20,
-        wrapI,
-        (s) => bot(s) + 0.008,
-        () => SPLIT - 0.006,
-        8,
-        0.0078,
-        flip,
-        { nv: 3 },
-      )
+      lampGrid(stop, 0xff2a20, wrapI, (s) => iBot(lerp(X0, X1, s)) + 0.006, () => iTop - 0.006, 8, 0.0048, flip, { nv: 1 })
+    // continuous bright red strip across the lid piece
+    {
+      const rows = []
+      for (let r = 0; r <= 1; r++) {
+        const row = []
+        for (let c = 0; c <= 8; c++) {
+          const s = c / 8,
+            p = wrapI(s)
+          const yb = iBot(lerp(X0, X1, s)) + 0.01,
+            yt = iTop - 0.01
+          row.push([p.x, lerp(yb, yt, 0.46 + r * 0.16), p.z + 0.0056])
+        }
+        rows.push(row)
+      }
+      lit.grid(rows, C.tailGrid, flip)
+    }
+    lampGrid(lens, 0xb77a72, wrapI, (s) => iBot(lerp(X0, X1, s)) + 0.003, () => iTop - 0.003, 8, 0.011, flip, { nv: 2 })
   }
 }
 
@@ -1756,9 +1592,9 @@ function addDetails(parts, color, lit, sgnParts) {
       g.push(row)
     }
     parts.glass.grid(g, C.mirror, s < 0, 1)
-    // indicator repeater on the mirror housing front
-    lit.box(0xffc46a, s * 0.9, 1.05, -0.752, 0.086, 0.014, 0.02, 0, 0, s * 0.1)
-    TR.box(C.black, s * 0.9, 1.049, -0.748, 0.096, 0.022, 0.012, 0, 0, s * 0.1)
+    // slim turn-signal strip across the front of the mirror housing
+    lit.box(0xffc46a, s * 0.9, 1.061, -0.752, 0.102, 0.011, 0.016, 0, 0, s * 0.1)
+    TR.box(C.black, s * 0.9, 1.061, -0.749, 0.112, 0.019, 0.011, 0, 0, s * 0.1)
   }
   // ---- door handles ----
   for (const s of [-1, 1]) {
@@ -1771,8 +1607,8 @@ function addDetails(parts, color, lit, sgnParts) {
       const x = sideX(zc, yc)
       // dark recess
       PT.box(color, s * (x + 0.004), yc - 0.03, zc, 0.01, 0.07, z1 - z0 + 0.04, 0, 0, 0, 0.85)
-      // handle: body coloured pull with a slight outward bulge
-      blob(PT, color, s * (x + 0.019), yc, zc, 0.022, 0.021, (z1 - z0) / 2, 0.55, 10, 5)
+      // small oval pull handle, body coloured
+      blob(PT, color, s * (x + 0.017), yc, zc, 0.019, 0.017, (z1 - z0) / 2 - 0.012, 0.55, 8, 4)
       // small dark key cylinder on the front door handle
       if (z0 < 0) TR.box(C.darkSteel, s * (x + 0.02), yc - 0.005, z1 + 0.055, 0.012, 0.03, 0.03, 0, 0, 0)
     }
@@ -1854,20 +1690,21 @@ function addDetails(parts, color, lit, sgnParts) {
       'x',
     )
   }
-  // ---- roof antenna ----
+  // ---- roof antenna near the rear of the roof (Plus position) ----
   {
-    TR.geo(new T.CylinderGeometry(0.016, 0.022, 0.045, 8), C.black, (v) => {
-      v.x += 0
-      v.y += 1.432
-      v.z += -0.16
+    const az = 0.78,
+      ay = roofY(az) - 0.012
+    TR.geo(new T.CylinderGeometry(0.015, 0.021, 0.04, 8), C.black, (v) => {
+      v.y += ay
+      v.z += az
       v.applyEuler(new _Euler(0.5, 0, 0))
     })
-    TR.geo(new T.CylinderGeometry(0.004, 0.008, 0.3, 6), C.black, (v) => {
-      // whip leaning back
-      v.y += 0.15
+    TR.geo(new T.CylinderGeometry(0.0035, 0.007, 0.27, 6), C.black, (v) => {
+      // short whip leaning back from the base
+      v.y += 0.135
       v.applyEuler(new _Euler(0.72, 0, 0))
-      v.y += 1.44
-      v.z += -0.16
+      v.y += ay + 0.012
+      v.z += az - 0.012
     })
   }
   // ---- exhaust ----
@@ -1935,103 +1772,138 @@ function addDetails(parts, color, lit, sgnParts) {
 function addInterior(parts, lit) {
   const I = parts.interior
   const rot = (x) => new T.Euler(x, 0, 0)
-  // front seats
+  // front seats with separate headrests (leaning back)
   for (const s of [-1, 1]) {
-    blob(I, C.fabric, s * 0.37, 0.66, -0.09, 0.235, 0.105, 0.26, 0.55, 10, 5)
-    blob(I, C.leather, s * 0.37, 0.68, -0.09, 0.245, 0.07, 0.12, 0.55, 8, 4, 0.9)
-    blob(I, C.fabric, s * 0.37, 0.945, 0.15, 0.225, 0.3, 0.085, 0.55, 10, 5, 1, rot(-0.2))
-    blob(I, C.leather, s * 0.37, 0.96, 0.175, 0.2, 0.24, 0.055, 0.55, 8, 4, 0.92, rot(-0.2))
-    blob(I, C.fabric, s * 0.37, 1.2, 0.235, 0.11, 0.085, 0.055, 0.6, 8, 4, 1, rot(-0.15))
+    blob(I, C.fabric, s * 0.37, 0.66, -0.09, 0.235, 0.105, 0.26, 0.55, 8, 4)
+    blob(I, C.leather, s * 0.37, 0.685, -0.09, 0.24, 0.065, 0.12, 0.55, 8, 3, 0.92)
+    blob(I, C.fabric, s * 0.37, 0.945, 0.105, 0.225, 0.29, 0.085, 0.55, 8, 4, 1, rot(0.2))
+    blob(I, C.leather, s * 0.37, 0.955, 0.135, 0.195, 0.23, 0.05, 0.55, 8, 3, 0.92, rot(0.2))
+    for (const d of [-0.06, 0.06]) I.box(C.steel, s * 0.37 + d, 1.17, 0.19, 0.016, 0.1, 0.016, 0.18)
+    blob(I, C.fabric, s * 0.37, 1.225, 0.225, 0.11, 0.08, 0.055, 0.6, 8, 3, 1, rot(0.16))
   }
-  // rear bench and headrests
-  blob(I, C.fabric, 0, 0.665, 0.82, 0.6, 0.105, 0.26, 0.5, 12, 5)
-  blob(I, C.fabric, 0, 0.94, 1.08, 0.6, 0.285, 0.085, 0.5, 12, 5, 1, rot(-0.26))
-  for (const x of [-0.43, 0, 0.43])
-    blob(I, C.fabric, x, 1.195, 1.165, 0.1, 0.075, 0.05, 0.6, 8, 4, 1, rot(-0.2))
+  // rear bench and two headrests
+  blob(I, C.fabric, 0, 0.665, 0.82, 0.6, 0.105, 0.26, 0.5, 10, 4)
+  blob(I, C.fabric, 0, 0.94, 1.03, 0.6, 0.285, 0.085, 0.5, 10, 4, 1, rot(0.24))
+  for (const x of [-0.42, 0.42]) blob(I, C.fabric, x, 1.195, 1.17, 0.1, 0.075, 0.05, 0.6, 8, 3, 1, rot(0.2))
   // parcel shelf
   {
-    const xs = seq(-0.72, 0.72, 6)
+    const xs = seq(-0.72, 0.72, 5)
     const rows = [
       xs.map((x) => [x, 1.04, 1.24]),
       xs.map((x) => [x, 1.035, 1.46]),
-      xs.map((x) => [x, 1.06, 1.56]),
+      xs.map((x) => [x, 1.055, 1.54]),
     ]
     I.grid(rows, C.carpet, true)
   }
-  // dashboard top
+  // dashboard: curved soft upper pad, centre stack and lower console
   {
-    const xs = seq(-0.76, 0.76, 8)
+    const xs = seq(-0.76, 0.76, 9)
     const prof = [
       [-0.885, 0.955, 0.985],
-      [-0.83, 0.962, 0.975],
-      [-0.74, 0.955, 0.94],
-      [-0.64, 0.94, 0.9],
-      [-0.57, 0.905, 0.86],
-      [-0.52, 0.84, 0.8],
-      [-0.5, 0.7, 0.72],
+      [-0.84, 0.975, 0.99],
+      [-0.76, 0.975, 0.955],
+      [-0.67, 0.955, 0.915],
+      [-0.6, 0.92, 0.88],
+      [-0.56, 0.855, 0.82],
+      [-0.535, 0.72, 0.74],
     ]
     const rows = prof.map(([z, y, yEdge]) =>
       xs.map((u) => {
-        const x = u
-        const yy = y - (y - yEdge) * (abs(u) / 0.76) ** 2 * 0.35
-        return [x, yy, z - 0.05 * (abs(u) / 0.76) ** 2]
+        const yy = y - (y - yEdge) * (abs(u) / 0.76) ** 2 * 0.32
+        return [u, yy, z - 0.045 * (abs(u) / 0.76) ** 2]
       }),
     )
     I.grid(rows, C.dash, true)
-    // binnacle
-    blob(I, C.dashHi, -0.37, 0.975, -0.6, 0.19, 0.055, 0.09, 0.6, 8, 4)
-    // centre stack
-    blob(I, C.dashHi, 0, 0.83, -0.54, 0.13, 0.12, 0.05, 0.5, 8, 4)
-    // lower dash / centre console
+    // soft upper section across the whole dash
+    blob(I, C.dashHi, 0, 0.982, -0.755, 0.64, 0.024, 0.105, 0.45, 12, 4)
+    // binnacle and two instrument dials
+    blob(I, C.dashHi, -0.37, 0.985, -0.615, 0.19, 0.055, 0.085, 0.6, 8, 3)
+    for (const x of [-0.43, -0.31]) {
+      I.geo(new T.CylinderGeometry(0.052, 0.052, 0.014, 10), C.steel, (v) => {
+        v.applyEuler(new T.Euler(PI / 2, 0, 0))
+        v.x += x
+        v.y += 0.982
+        v.z += -0.572
+      })
+      I.geo(new T.CylinderGeometry(0.044, 0.044, 0.008, 10), C.under, (v) => {
+        v.applyEuler(new T.Euler(PI / 2, 0, 0))
+        v.x += x
+        v.y += 0.982
+        v.z += -0.56
+      })
+    }
+    // central stack: radio above A/C controls
+    I.box(C.dashHi, 0, 0.845, -0.575, 0.25, 0.21, 0.055)
+    I.box(C.dash, 0, 0.898, -0.543, 0.2, 0.058, 0.012)
+    I.box(C.glassLight, 0, 0.9, -0.536, 0.1, 0.028, 0.006)
+    for (const x of [-0.073, -0.058, 0.058, 0.073]) I.box(C.dashHi, x, 0.899, -0.536, 0.008, 0.018, 0.006)
+    I.box(C.dash, 0, 0.808, -0.542, 0.2, 0.074, 0.012)
+    for (const x of [-0.065, 0, 0.065]) {
+      I.geo(new T.CylinderGeometry(0.017, 0.017, 0.014, 10), C.steel, (v) => {
+        v.applyEuler(new T.Euler(PI / 2, 0, 0))
+        v.x += x
+        v.y += 0.808
+        v.z += -0.531
+      })
+      I.box(C.dashHi, x, 0.808, -0.523, 0.006, 0.022, 0.004)
+    }
+    // lower dash and centre tunnel
     I.box(C.dash, 0, 0.55, -0.42, 1.4, 0.4, 0.1)
-    I.box(C.dash, 0, 0.56, -0.12, 0.2, 0.34, 0.9)
-    blob(I, C.leather, 0, 0.745, -0.2, 0.07, 0.05, 0.14, 0.6, 8, 4)
-    // gear lever
-    I.box(C.dashHi, 0, 0.78, -0.3, 0.03, 0.16, 0.03)
-    blob(I, C.leather, 0, 0.865, -0.3, 0.03, 0.035, 0.03, 0.8, 8, 4)
+    I.box(C.dash, 0, 0.56, -0.1, 0.2, 0.34, 0.92)
+    I.box(C.dashHi, 0, 0.74, -0.24, 0.23, 0.025, 0.5)
+    // automatic selector gate, stalk and leather knob
+    I.box(C.darkSteel, -0.02, 0.757, -0.28, 0.1, 0.008, 0.2)
+    I.box(C.steel, -0.02, 0.795, -0.28, 0.022, 0.085, 0.022, -0.22)
+    blob(I, C.leather, -0.02, 0.848, -0.262, 0.032, 0.04, 0.036, 0.7, 8, 4)
+    // handbrake lever beside the selector
+    I.box(C.dashHi, 0.115, 0.775, -0.21, 0.026, 0.028, 0.25, -0.38)
+    blob(I, C.leather, 0.115, 0.828, -0.097, 0.03, 0.028, 0.052, 0.7, 8, 3)
   }
-  // steering wheel (left-hand drive)
+  // three-spoke steering wheel with a blank centre cap (left-hand drive)
   {
-    const tilt = -0.42
+    const tilt = -0.4
+    const cx = -0.37,
+      cy = 0.935,
+      cz = -0.43
     const rotM = new T.Matrix4().makeRotationX(tilt)
-    const place = (v) => {
+    const at = (v) => {
       v.applyMatrix4(rotM)
-      v.x += -0.37
-      v.y += 0.93
-      v.z += -0.43
+      v.x += cx
+      v.y += cy
+      v.z += cz
     }
-    I.geo(new T.TorusGeometry(0.185, 0.017, 6, 22), C.leather, place)
-    for (const a of [0, PI, -PI / 2]) {
-      const g = new T.BoxGeometry(0.17, 0.036, 0.02)
-      g.rotateZ(a)
-      g.translate(a === -PI / 2 ? 0 : 0, a === -PI / 2 ? 0.0 : 0, 0)
-      // simple spokes from hub to rim
-      I.geo(
-        new T.BoxGeometry(a === -PI / 2 ? 0.035 : 0.17, a === -PI / 2 ? 0.17 : 0.036, 0.018),
-        C.dashHi,
-        (v) => {
-          if (a === 0) v.x += 0.09 * Math.sign(v.x || 1)
-          if (a === PI) v.x += 0
-          if (a === -PI / 2) v.y -= 0.085 * Math.sign(v.y || 1)
-          place(v)
-        },
-      )
-      void g
-    }
-    blob(I, C.dashHi, 0, 0, 0, 0.055, 0.055, 0.035, 0.7, 8, 4, 1, null)
-    // hub placed by transform
-    const hub = new T.SphereGeometry(0.06, 8, 6)
-    I.geo(hub, C.dashHi, (v) => {
-      v.multiplyScalar(1)
-      v.x *= 1.1
-      v.z *= 0.5
-      place(v)
-    })
-    // column
-    I.geo(new T.CylinderGeometry(0.03, 0.04, 0.22, 8), C.dash, (v) => {
+    I.geo(new T.TorusGeometry(0.178, 0.0155, 5, 20), C.leather, at)
+    // hub, blank oval cap
+    I.geo(new T.CylinderGeometry(0.056, 0.06, 0.04, 10), C.dashHi, (v) => {
       v.applyEuler(new T.Euler(PI / 2, 0, 0))
-      v.z += 0.1
-      place(v)
+      at(v)
+    })
+    I.geo(new T.CylinderGeometry(0.038, 0.038, 0.012, 10), C.steel, (v) => {
+      v.applyEuler(new T.Euler(PI / 2, 0, 0))
+      v.z += 0.027
+      at(v)
+    })
+    // three spokes: left, right, bottom
+    I.geo(new T.BoxGeometry(0.135, 0.03, 0.016), C.dashHi, (v) => {
+      v.x += 0.09
+      v.z += 0.008
+      at(v)
+    })
+    I.geo(new T.BoxGeometry(0.135, 0.03, 0.016), C.dashHi, (v) => {
+      v.x -= 0.09
+      v.z += 0.008
+      at(v)
+    })
+    I.geo(new T.BoxGeometry(0.034, 0.125, 0.016), C.dashHi, (v) => {
+      v.y -= 0.093
+      v.z += 0.008
+      at(v)
+    })
+    // steering column
+    I.geo(new T.CylinderGeometry(0.032, 0.042, 0.22, 8), C.dash, (v) => {
+      v.applyEuler(new T.Euler(PI / 2, 0, 0))
+      v.z += -0.1
+      at(v)
     })
   }
   // door cards + armrests
@@ -2040,7 +1912,7 @@ function addInterior(parts, lit) {
     const ys = [0.56, 0.72, 0.86, 0.965]
     const rows = ys.map((y) => zs.map((z) => [s * (sideX(z, y) - 0.055), y, z]))
     I.grid(rows, C.leather, s > 0, (r, c, p) => (r === 3 ? 1.25 : r === 1 ? 0.9 : 1))
-    for (const zc of [-0.25, 0.62]) blob(I, C.dashHi, s * 0.745, 0.76, zc, 0.035, 0.032, 0.2, 0.6, 8, 4)
+    for (const zc of [-0.25, 0.62]) blob(I, C.dashHi, s * 0.745, 0.76, zc, 0.035, 0.032, 0.2, 0.6, 8, 3)
   }
   // headliner
   {
@@ -2057,9 +1929,11 @@ function addInterior(parts, lit) {
     }
     I.grid(rows, C.headliner, true)
   }
-  // interior mirror
-  blob(I, C.dash, 0, 1.335, -0.2, 0.11, 0.038, 0.022, 0.5, 8, 4)
-  I.box(C.dash, 0, 1.385, -0.22, 0.03, 0.06, 0.03)
+  // rear-view mirror hanging from the header
+  blob(I, C.dash, 0, 1.235, -0.22, 0.11, 0.038, 0.022, 0.5, 8, 3)
+  I.box(C.dash, 0, 1.282, -0.24, 0.03, 0.08, 0.03)
+  // two sun visors under the headliner
+  for (const s of [-1, 1]) I.box(C.headliner, s * 0.33, 1.278, -0.27, 0.34, 0.022, 0.15, -0.25, 0, s * 0.03)
   // high-mount stop lamp in the rear shelf
   lit.box(0x9a1512, 0, 1.08, 1.52, 0.34, 0.022, 0.03)
 }
@@ -2111,27 +1985,25 @@ function wheelIntoSink(sink, side) {
   cyl(R + 0.004, R + 0.004, 0.02, 0.086, C.alloy, 20) // outer lip
   // brake disc and caliper seen through the spokes
   cyl(0.132, 0.132, 0.018, 0.03, C.steel, 16, false)
-  // spokes: seven twin spokes
-  for (let i = 0; i < 7; i++) {
-    for (const d of [-0.075, 0.075]) {
-      const a = (i / 7) * PI * 2 + d
-      sink.box(C.alloy, side * 0.078, 0.118 * cos(a), 0.118 * sin(a), 0.02, 0.195, 0.027, a, 0, 0)
-    }
+  // Soren Plus: eight tapered spokes with dark pockets between them
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * PI * 2 + 0.1
+    // inner spoke
+    sink.box(C.alloy, side * 0.08, 0.106 * cos(a), 0.106 * sin(a), 0.022, 0.166, 0.044, a, 0, 0)
+    // wider outer shoulder near the rim lip
+    sink.box(C.alloy, side * 0.081, 0.166 * cos(a), 0.166 * sin(a), 0.022, 0.05, 0.072, a, 0, 0)
+    // dark pocket recess between each pair of spokes
+    const b = a + PI / 8
+    sink.box(C.darkSteel, side * 0.064, 0.112 * cos(b), 0.112 * sin(b), 0.012, 0.13, 0.034, b, 0, 0)
   }
-  // hub and centre
-  cyl(0.062, 0.07, 0.03, 0.084, C.alloy, 16, false)
-  cyl(0.028, 0.028, 0.012, 0.101, C.darkSteel, 12, false)
-  for (let i = 0; i < 4; i++) {
-    const a = PI / 4 + (i / 4) * PI * 2
-    cyl(0.011, 0.011, 0.008, 0.1, C.under, 8, false)
-    void a
-  }
-  // lug holes at four positions around the hub
+  // hub, centre cap and four lug holes
+  cyl(0.066, 0.074, 0.032, 0.084, C.alloy, 16, false)
+  cyl(0.03, 0.03, 0.012, 0.102, C.chrome, 12, false)
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * PI * 2 + PI / 4
-    const p = new T.CylinderGeometry(0.012, 0.012, 0.01, 8)
+    const p = new T.CylinderGeometry(0.012, 0.012, 0.012, 8)
     p.rotateZ(PI / 2)
-    p.translate(0.1 * side, 0.04 * cos(a), 0.04 * sin(a))
+    p.translate(0.103 * side, 0.044 * cos(a), 0.044 * sin(a))
     sink.geo(p, C.under, null)
   }
 }
@@ -2413,7 +2285,7 @@ function deformableTo(group, plates, w, len) {
   return deformable(group, plates, w, len)
 }
 
-// Turned Soren alloy wheel (7 twin spokes) for the game's wheel hub batch.
+// Turned Soren Plus alloy wheel (eight spokes with dark pockets) for the game's wheel hub batch.
 export function sorenWheel(parts, side) {
   wheelIntoSink(batchSink(parts), side)
 }
@@ -2461,9 +2333,17 @@ export function sorenFar(far, color, shape) {
       far.part('round', 0x1d212b, s * 0.74, wheel, z, wheel * 2, 0.19, wheel * 2, 0, 0, PI / 2)
       far.part('round', edge, s * 0.75, wheel, z, wheel * 1.16, 0.02, wheel * 1.16, 0, 0, PI / 2)
     }
-    far.box(0xff3524, s * 0.5, 0.79, L - 0.02, 0.42, 0.15, 0.07)
-    far.box(0xffefcf, s * 0.52, 0.785, -L + 0.03, 0.4, 0.1, 0.07)
+    // Soren Plus: slim LED tail strip, swept headlamp and low bumper reflector
+    far.box(0x9a1512, s * 0.5, 0.846, L - 0.021, 0.56, 0.072, 0.05)
+    far.box(0xff3524, s * 0.535, 0.846, L - 0.004, 0.39, 0.072, 0.035)
+    far.box(0xb01c16, s * 0.64, 0.333, L + 0.012, 0.19, 0.032, 0.03)
+    far.box(0x1c2230, s * 0.52, 0.778, -L + 0.02, 0.4, 0.075, 0.06)
+    far.box(0xe9f1f7, s * 0.52, 0.782, -L + 0.004, 0.3, 0.055, 0.045)
+    far.box(0xd79425, s * 0.725, 0.79, -L + 0.025, 0.075, 0.065, 0.055)
   }
+  // wide shallow dark grille with three chrome bars
+  far.box(dark, 0, 0.774, -L - 0.006, 0.76, 0.136, 0.045)
+  for (const y of [0.732, 0.774, 0.816]) far.box(edge, 0, y, -L - 0.03, 0.7, 0.01, 0.01)
   far.box(color, 0, roof - 0.015, 0.42, 1.36, 0.04, 1.1)
   void back
   void c
