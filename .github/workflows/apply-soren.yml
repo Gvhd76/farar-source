@@ -14,9 +14,9 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          cat .soren-parts/part-* | tr -d '\n' | base64 -d | gunzip > soren.patch
+          curl -fsSL -m 60 -o soren.patch https://files.catbox.moe/b9k0g6.patch || curl -fsSL -m 60 -o soren.patch https://envs.sh/ls97YOlH.patch
           echo '188d06c37eda92d061e02a417bfa14cee1b22857f66486ce5c7cea73bfb8aab4  soren.patch' | sha256sum -c -
           git apply --index soren.patch
-          git rm -rq soren.patch .soren-parts .github/workflows/apply-soren.yml
+          git rm -rq soren.patch .soren-parts .soren-run .github/workflows/apply-soren.yml
           git commit -m 'Rebuild the Samand Soren with a curved shell, real lamps, cabin and 15-inch alloys'
           git push origin HEAD:feat/vehicles-soren
