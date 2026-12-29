@@ -1,0 +1,20 @@
+name: Apply graphics polish patch
+on:
+  push:
+    branches: [feat/graphics-polish]
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: contains(github.event.head_commit.message, '[apply-patch]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch and drop helpers
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git apply --index graphics-polish.patch
+          git rm -q graphics-polish.patch .github/workflows/apply-graphics-polish.yml
+          git commit -m 'Let cars hit armed foes and add combat, rain and HUD detail polish'
+          git push origin HEAD:feat/graphics-polish
