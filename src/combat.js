@@ -13,6 +13,7 @@ import { Batch, unlit, character, disposeModel } from './models'
 import { tone, gunSound, punchSound, surfaceSound } from './audio'
 import { arms } from './arms'
 import { coverDistance, shotRay, trace } from './aim'
+import { carStrikes, HIT_SPEED } from './streets'
 
 const { sin, cos, atan2, PI } = Math
 const heading = (a, b) => atan2(b.x - a.x, a.z - b.z)
@@ -36,6 +37,7 @@ export function combat(
   civilians = [],
   vehicles = () => [],
   policeSees = (a, p) => clearPath(world.nearby, a, p),
+  onCarHit = null,
 ) {
   const { blocked, nearby } = world,
     foes = [],
@@ -265,7 +267,8 @@ export function combat(
   // Light trails and impact stars are recycled, including across wanted cycles.
   function effect(key, color, burst = false) {
     let m = pool.find((m) => m.userData.key === key && !m.visible)
-    const max = [2, 4, 7][S.quality] || 2
+    // Enemy and player flashes can overlap, so keep a few more muzzle sprites per tier.
+    const max = key === 'muzzle' ? [3, 6, 10][S.quality] || 3 : [2, 4, 7][S.quality] || 2
     if (!m && pool.reduce((c, q) => c + (q.userData.key === key), 0) >= max) {
       const layer = burst && key !== 'muzzle' ? sparks : streaks
       const old = layer.findIndex((e) => e.m.userData.key === key)
@@ -317,6 +320,29 @@ export function combat(
     m.position.set(x, y, z)
     sparks.push({ m, time: 0 })
   }
+  // One short-lived muzzle flash and a powder puff for each enemy shot.
+  function muzzleFlash(at, toward, n, scale) {
+    const flare = effect('muzzle', 0xffba39, true)
+    flare.position.copy(at)
+    if (at.distanceToSquared(toward) > 0.0001) flare.lookAt(toward)
+    flare.rotateZ((n * 2.4) % (2 * PI))
+    flare.scale.setScalar(scale * (0.86 + 0.28 * Math.abs(sin(n * 2.1))))
+    streaks.push({ m: flare, ttl: 0.06 })
+    const puff = effect('haze', 0xcebeb2)
+    puff.position.copy(at)
+    streaks.push({ m: puff, ttl: 0.2, smoke: true })
+  }
+  let drove = null
+  // A fast car flattens an armed foe with the same sweep, knock-down and heat as a walker.
+  function runDown(a, yaw, dir, pace) {
+    if (a.dead || a.seated) return
+    strike(a, a.hp, true)
+    a.fall = 0
+    a.knockX = sin(yaw) * dir
+    a.knockZ = -cos(yaw) * dir
+    spark(a.x, 1.05 + deck(a.x, a.z), a.z, false)
+    onCarHit?.(a, S.vehicle, pace)
+  }
   let pendingDamage = 0
   function trail(from, to, incoming) {
     if (++trails % (incoming ? 2 : 4)) return
@@ -347,15 +373,17 @@ export function combat(
     const cover = trace(ray, length, nearby, [], cars)
     const end = ray.at(cover.distance, new T.Vector3())
     trail(origin, end, true)
+    muzzleFlash(origin, end, owner.volley, 0.72)
     gunSound(owner.role === 'police' ? 0 : 1, 0.44 / (1 + gap * 0.061))
     const protectedCar = driving && !isBike(S.vehicle)
     const hits =
       cover.distance >= length - 0.015 &&
       dist(end, player) < (protectedCar ? 1.18 : 0.53) &&
       end.y > deck(player.x, player.z) + height + 0.12
-    if (hits && sting <= 0.18)
+    if (hits && sting <= 0.18) {
       pendingDamage = Math.max(pendingDamage, protectedCar ? Math.ceil(amount * 0.4) : amount)
-    else if (cover.distance < length - 0.015) spark(end.x, end.y, end.z, true)
+      spark(end.x, end.y, end.z, true)
+    } else if (cover.distance < length - 0.015) spark(end.x, end.y, end.z, true)
   }
   // Fire only at the first visible surface under the player's own sight.
   function retaliate(camera, height, avatar) {
@@ -608,6 +636,22 @@ export function combat(
     sting = Math.max(0, sting - dt)
     if (sting || injury.style.opacity !== '0') injury.style.opacity = String(Math.min(1, sting * 2.7))
     deploy(wanted, patrol, yaw)
+    if (driving) {
+      const from = drove,
+        pace = from ? dist(from, player) / Math.max(dt, 0.001) : 0
+      if (from && pace >= HIT_SPEED && pace < 200 && dist(from, player) < 18) {
+        const dir =
+          Math.sign((player.x - from.x) * sin(player.yaw) - (player.z - from.z) * cos(player.yaw)) ||
+          1
+        for (const a of foes) {
+          if (a.dead || a.seated || a.spar || a.exit || drones.includes(a)) continue
+          if (dist(a, player) > 16) continue
+          if (carStrikes(from, player, player.yaw, S.vehicle, a.x, a.z))
+            runDown(a, player.yaw, dir, pace)
+        }
+      }
+      drove = { x: player.x, z: player.z, yaw: player.yaw }
+    } else drove = null
     for (const a of foes) {
       const d = dist(a, player),
         cop = a.role === 'police'
@@ -619,6 +663,17 @@ export function combat(
       let moving = false
       if (a.dead) {
         a.fall += dt
+        if (a.knockX || a.knockZ) {
+          const slide = Math.max(0, 1 - a.fall / 0.44) * 5.6 * dt
+          const nx = a.x + a.knockX * slide,
+            nz = a.z + a.knockZ * slide
+          if (!blocked(nx, nz, 0.3)) {
+            a.x = nx
+            a.z = nz
+          }
+          a.m.position.x = a.x
+          a.m.position.z = a.z
+        }
         const progress = Math.min(1, a.fall * 2.15)
         const drop = progress * progress * (3 - 2 * progress)
         a.m.rotation.set(drop * PI * 0.5, -a.angle, (a.hitSide || 1) * 0.23 * Math.sin(drop * PI), 'YXZ')

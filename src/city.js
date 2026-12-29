@@ -7,7 +7,7 @@ import { streetHour } from './shared'
 import { raining } from './drive'
 import { district, landmarks3d } from './landscape'
 import { display } from './windows'
-import { bySquare, isSquare, newsroom } from './networkRoads'
+import { bySquare, deck, isSquare, newsroom } from './networkRoads'
 import * as T from 'three'
 import { Batch } from './models'
 import { outerCity } from './outerCity'
@@ -851,6 +851,22 @@ export function environment(scene, camera, renderer, plaza = false) {
     new T.LineBasicMaterial({ color: 0xb5dcff, depthWrite: false, transparent: true, opacity: 0.31 }),
   )
   scene.add(rain)
+  // Short-lived rings on the pavement make rain read as touching the ground.
+  const ripples = [],
+    rippleMax = 48,
+    rippleMesh = new T.InstancedMesh(
+      new T.RingGeometry(0.5, 0.8, 10).rotateX(-PI / 2),
+      new T.MeshBasicMaterial({ color: 0xb9dcff, transparent: true, opacity: 0.3, depthWrite: false }),
+      rippleMax,
+    ),
+    rippleTurn = new T.Quaternion(),
+    rippleMatrix = new T.Matrix4(),
+    ripplePos = new T.Vector3(),
+    rippleScale = new T.Vector3()
+  rippleMesh.frustumCulled = false
+  rippleMesh.count = 0
+  scene.add(rippleMesh)
+  let splash = 0
   scene.fog = new T.FogExp2(0xffe6c6, 0.0044)
   const warm = new T.Color(0xffa45b),
     moonlight = new T.Color(0xa6c9ff),
@@ -922,6 +938,29 @@ export function environment(scene, camera, renderer, plaza = false) {
       positions.clearUpdateRanges()
       positions.addUpdateRange(0, count * 6)
       positions.needsUpdate = true
+      splash += dt * (S.quality === 0 ? 16 : S.quality === 1 ? 26 : 40)
+      while (splash >= 1) {
+        splash -= 1
+        if (ripples.length >= rippleMax) continue
+        const a = Math.random() * PI * 2,
+          r = Math.sqrt(Math.random()) * 11,
+          x = camera.position.x + Math.cos(a) * r,
+          z = camera.position.z + Math.sin(a) * r
+        ripples.push({ x, z, y: deck(x, z) + 0.042, age: 0, ttl: 0.34, size: 0.16 + Math.random() * 0.2 })
+      }
+      for (let i = ripples.length - 1; i >= 0; i--)
+        if ((ripples[i].age += dt) >= ripples[i].ttl) ripples.splice(i, 1)
+      rippleMesh.count = ripples.length
+      for (let i = 0; i < ripples.length; i++) {
+        const r = ripples[i]
+        ripplePos.set(r.x, r.y, r.z)
+        rippleScale.setScalar(r.size * (0.3 + r.age / r.ttl))
+        rippleMesh.setMatrixAt(i, rippleMatrix.compose(ripplePos, rippleTurn, rippleScale))
+      }
+      if (rippleMesh.count) rippleMesh.instanceMatrix.needsUpdate = true
+    } else if (ripples.length || rippleMesh.count) {
+      ripples.length = splash = 0
+      rippleMesh.count = 0
     }
     return hour
   }

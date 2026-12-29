@@ -188,6 +188,53 @@ blockedBattle.attack(false, hero, 0, false, 0, cam)
 assert(rival.hp < rival.max)
 hero.userData.tip = oldTip
 console.log('PASS shoulder sees over cover but muzzle blocked, auto/manual resume after clearing cover')
+{
+  // A car that sweeps a foe who is firing knocks them down; slow contact and on-foot passes do not.
+  const spot = { x: 0, z: 0, yaw: 0 }
+  const hits = []
+  const roadKill = combat(
+    new Scene(),
+    arena,
+    spot,
+    [],
+    () => {},
+    () => {},
+    [],
+    () => [],
+    undefined,
+    (a, id, pace) => hits.push([a, id, pace]),
+  )
+  const target = roadKill.spawn('rival', 0, -8, 0)
+  target.gang = target.engage = true
+  target.cool = 0
+  for (let i = 0; i < 60; i++) {
+    spot.z -= 0.001
+    roadKill.update(1 / 60, 0, [], 0, true, 0)
+  }
+  assert(!target.dead && !hits.length)
+  assert(target.attacked && target.volley > 0)
+  spot.z = -0.5
+  let stepped = 0
+  while (!target.dead && stepped++ < 60) {
+    spot.z -= 0.25
+    roadKill.update(1 / 60, 0, [], 0, true, 0)
+  }
+  assert(target.dead && target.hp === 0)
+  assert.equal(hits.length, 1)
+  assert.equal(hits[0][0], target)
+  assert(hits[0][2] >= 2.2 && hits[0][2] < 20)
+  assert(target.knockZ < -0.99 && Math.abs(target.knockX) < 0.01)
+  assert(target.label.hidden)
+  const walking = combat(new Scene(), arena, spot, [], () => {}, () => {})
+  const bystander = walking.spawn('rival', 0, -9, 0)
+  bystander.gang = bystander.engage = true
+  for (let i = 0; i < 40; i++) {
+    spot.z -= 0.25
+    walking.update(1 / 60, 0, [], 0, false, 0)
+  }
+  assert(!bystander.dead)
+  console.log('PASS fast car knocks down a firing foe with the pedestrian sweep and heat callback')
+}
 
 for (const w of [568, 812, 1200, 2400]) {
   for (const q of [0, 1, 2]) {

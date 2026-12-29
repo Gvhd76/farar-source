@@ -152,8 +152,11 @@ export function streets(scene, solid) {
   }
   for (let i = 0; i < 42; i++) {
     const m = character(i % 6, i % 5, true),
+      size = [1, 0.94, 1.05, 0.89, 1.02, 0.8, 0.97][i % 7],
       r = roads[i % roads.length],
       s = i % 3 === 0 ? -1 : 1
+    // Different heights, including a few children, break up the repeated silhouettes.
+    m.scale.setScalar(size)
     scene.add(m)
     const origin = Math.floor(i / 7) * 80 - 200
     walkers.push({
@@ -165,6 +168,7 @@ export function streets(scene, solid) {
       x: r + s * 11.37,
       z: origin + ((i * 11) % 44) - 22,
       dir: i % 2 ? 1 : -1,
+      size,
     })
   }
   // Two evening footpaths past the workshop. Story contacts never become victims.
@@ -375,7 +379,7 @@ export function streets(scene, solid) {
       else w.dir = -w.dir
       w.m.visible = d < range * 0.65
       if (!w.m.visible) continue
-      w.phase += dt * pace * 3.33
+      w.phase += (dt * pace * 3.33) / (w.size || 1)
       w.m.position.set(w.x, 0.032, w.z)
       w.m.rotation.y = mixAngle(
         w.m.rotation.y,

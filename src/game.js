@@ -350,6 +350,7 @@ export async function createGame(ui) {
     life.civilians,
     () => [...parked, ...life.traffic, ...police, ...(driving ? [] : [{ ...car, model: carModel }])],
     policeSees,
+    ranOver,
   )
   const cases = story(ui, battle, p, persist, (index) => {
     tracked = index
@@ -1593,7 +1594,11 @@ export async function createGame(ui) {
     speed *= 0.74
     life.frighten(p, 4.4)
     if (!wanted || t - heat > 1.6) heatUp()
-    toast('زیر گرفتی! رهگذر زمین خورد • تحت تعقیب', 2100)
+    toast(
+      (victim.role ? 'زیر گرفتی! ' + victim.name + ' زمین خورد' : 'زیر گرفتی! رهگذر زمین خورد') +
+        ' • تحت تعقیب',
+      2100,
+    )
     persist()
   }
   function collision(x, z) {
