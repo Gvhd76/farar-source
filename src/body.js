@@ -35,7 +35,7 @@ function shell(b, color, low, high) {
 }
 const tags = new Map()
 // Fictional, per-model Persian plates. Baked once; the traffic keeps the inexpensive markings.
-export function tagCar(parent, id, length, y) {
+export function tagCar(parent, id, length, y, frontLength = length) {
   if (!tags.has(id)) {
     const c = document.createElement('canvas')
     c.width = 384
@@ -72,7 +72,7 @@ export function tagCar(parent, id, length, y) {
   }
   for (const s of [-1, 1]) {
     const label = new T.Mesh(new T.PlaneGeometry(0.507, 0.131), tags.get(id))
-    label.position.set(0, s < 0 ? 0.561 : y, s * (length / 2 + 0.061))
+    label.position.set(0, s < 0 ? 0.561 : y, s * ((s < 0 ? frontLength : length) / 2 + 0.061))
     if (s < 0) label.rotation.y = PI
     parent.add(label)
   }

@@ -1,4 +1,5 @@
 import { peykan, peykanWheel } from './peykan'
+import { soren as sorenCar, sorenWheel, sorenFar } from './soren.js'
 import { blows, reachAt } from './boxing'
 import { finishSleeve, sunriseHead, sunriseCoat, sunriseArm, satin } from './sunrise'
 import { deformable } from './impact'
@@ -764,7 +765,10 @@ export function automobile(id, color, police = false, driveable = false) {
   const b = new Batch(),
     lights = new Batch(),
     indicators = driveable ? new Batch() : null
-  const shape = (id === 11 ? peykan : localCar)(b, lights, id, color, w, len, driveable, indicators)
+  const shape =
+    id === 8
+      ? sorenCar(b, lights, id, color, w, len, driveable, indicators)
+      : (id === 11 ? peykan : localCar)(b, lights, id, color, w, len, driveable, indicators)
   const { wheel, axleF, axleB, belt, roof, back, c, pickup, soren, glx, hatch } = shape
   if (police) {
     for (const s of [-1, 1]) {
@@ -778,18 +782,26 @@ export function automobile(id, color, police = false, driveable = false) {
   const chassis = new T.Group()
   chassis.position.y = wheel
   root.add(chassis)
-  const shell = b.finish(chassis, driveable ? clearcoat : matte)
-  shell.receiveShadow = true
-  shell.position.y = -wheel
+  if (b.pos.length) {
+    const shell = b.finish(chassis, driveable ? clearcoat : matte)
+    shell.receiveShadow = true
+    shell.position.y = -wheel
+  }
   shape.finish?.(chassis)
-  lights.finish(chassis, unlit, false).position.y = -wheel
+  if (lights.pos.length) lights.finish(chassis, unlit, false).position.y = -wheel
   shadow(root, w * 1.93, len * 1.44)
   root.userData.size = { w, len }
   if (driveable) {
     const plates = new T.Group()
     plates.position.y = -wheel
     chassis.add(plates)
-    tagCar(plates, id, len, id === 11 ? 0.602 : pickup ? 0.585 : id === 0 ? 0.608 : 0.685)
+    tagCar(
+      plates,
+      id,
+      id === 8 ? 4.245 : len,
+      id === 8 ? 0.7 : id === 11 ? 0.602 : pickup ? 0.585 : id === 0 ? 0.608 : 0.685,
+      id === 8 ? 4.395 : len,
+    )
     const wheels = [],
       stop = new Batch(),
       reverse = new Batch()
@@ -797,13 +809,15 @@ export function automobile(id, color, police = false, driveable = false) {
       for (const axle of [axleF, axleB]) {
         const hub = new T.Group(),
           parts = new Batch()
-        hub.position.set(side * (W - 0.085), wheel, axle)
+        hub.position.set(side * (shape.hubX ? shape.hubX[side < 0 ? 0 : 1] : W - 0.085), wheel, axle)
         root.add(hub)
         if (id === 11) peykanWheel(parts, side, wheel)
+        else if (id === 8) sorenWheel(parts, side)
         else tire(parts, 0, 0, 0, side, wheel, pickup, soren || hatch, true)
         const rim = parts.finish(hub, enamel)
         wheels.push({ hub, rim, side, front: axle < 0 })
       }
+      if (shape.dynamic) continue
       const x = side * (W - (pickup ? 0.129 : 0.299))
       const y = pickup ? 0.801 : belt - 0.117
       const tilt = soren ? side * 0.169 : 0
@@ -833,7 +847,7 @@ export function automobile(id, color, police = false, driveable = false) {
         tilt,
       )
     }
-    if (!pickup) {
+    if (!pickup && !shape.dynamic) {
       const blend = hatch ? 0.881 : 0.106
       stop.box(
         0xff3120,
@@ -845,14 +859,14 @@ export function automobile(id, color, police = false, driveable = false) {
         0.039,
       )
     }
-    const brake = stop.finish(chassis, unlit, false),
-      backup = reverse.finish(chassis, unlit, false)
+    const brake = shape.dynamic ? shape.dynamic.brake : stop.finish(chassis, unlit, false),
+      backup = shape.dynamic ? shape.dynamic.backup : reverse.finish(chassis, unlit, false)
     const flash = indicators.finish(chassis, unlit, false)
     flash.position.y = -wheel
     root.userData.hazards = flash
     flash.visible = brake.visible = backup.visible = false
-    brake.position.y = backup.position.y = -wheel
-    root.userData.deform = deformable(chassis, plates, w, len)
+    if (!shape.dynamic) brake.position.y = backup.position.y = -wheel
+    root.userData.deform = shape.deform ? shape.deform(plates) : deformable(chassis, plates, w, len)
     root.userData.chassis = chassis
     root.userData.wheels = wheels
     root.userData.brakeLight = brake
@@ -881,50 +895,64 @@ export function automobile(id, color, police = false, driveable = false) {
     const front = pickup ? -1.31 : -1.19
     const a = front + (pickup ? 0.287 : hatch ? 0.82 : 0.562)
     const dy = roof - belt
-    far.box(color, 0, (belt + 0.266) / 2, 0, w, belt - 0.266, len - 0.086)
-    far.box(dark, 0, 0.276, 0, w - 0.22, 0.18, len - 0.427)
-    far.box(color, 0, roof, (a + c) * 0.5, w - 0.27, 0.072, c - a + 0.09)
-    far.face(
-      0x244452,
-      [-W + 0.065, belt, front],
-      [W - 0.065, belt, front],
-      [W - 0.15, roof, a],
-      [-W + 0.15, roof, a],
-      true,
-    )
-    far.face(
-      0x244452,
-      [-W + 0.065, belt, back],
-      [W - 0.065, belt, back],
-      [W - 0.15, roof, c],
-      [-W + 0.15, roof, c],
-    )
-    if (pickup) far.box(color, 0, 1.271, 1.17, w, 0.449, 2.38)
-    for (const s of [-1, 1]) {
-      const x = s * (W - 0.065),
-        u = s * (W - 0.15)
-      far.face(0x223c4e, [x, belt, front], [u, roof, a], [u, roof, c], [x, belt, back], s < 0)
-      far.box(dark, s * (W - 0.091), belt + dy * 0.5, center, 0.068, dy, 0.114)
-      for (const z of [axleF, axleB]) {
-        far.part('round', 0x1d212b, s * (W - 0.042), wheel, z, wheel * 2, 0.184, wheel * 2, 0, 0, PI / 2)
-        far.part(
-          'round',
-          edge,
-          s * (W + 0.053),
-          wheel,
-          z,
-          wheel * 1.12,
-          0.024,
-          wheel * 1.12,
-          0,
-          0,
-          PI / 2,
-        )
+    if (!(id === 8)) {
+      far.box(color, 0, (belt + 0.266) / 2, 0, w, belt - 0.266, len - 0.086)
+      far.box(dark, 0, 0.276, 0, w - 0.22, 0.18, len - 0.427)
+      far.box(color, 0, roof, (a + c) * 0.5, w - 0.27, 0.072, c - a + 0.09)
+      far.face(
+        0x244452,
+        [-W + 0.065, belt, front],
+        [W - 0.065, belt, front],
+        [W - 0.15, roof, a],
+        [-W + 0.15, roof, a],
+        true,
+      )
+      far.face(
+        0x244452,
+        [-W + 0.065, belt, back],
+        [W - 0.065, belt, back],
+        [W - 0.15, roof, c],
+        [-W + 0.15, roof, c],
+      )
+      if (pickup) far.box(color, 0, 1.271, 1.17, w, 0.449, 2.38)
+      for (const s of [-1, 1]) {
+        const x = s * (W - 0.065),
+          u = s * (W - 0.15)
+        far.face(0x223c4e, [x, belt, front], [u, roof, a], [u, roof, c], [x, belt, back], s < 0)
+        far.box(dark, s * (W - 0.091), belt + dy * 0.5, center, 0.068, dy, 0.114)
+        for (const z of [axleF, axleB]) {
+          far.part(
+            'round',
+            0x1d212b,
+            s * (W - 0.042),
+            wheel,
+            z,
+            wheel * 2,
+            0.184,
+            wheel * 2,
+            0,
+            0,
+            PI / 2,
+          )
+          far.part(
+            'round',
+            edge,
+            s * (W + 0.053),
+            wheel,
+            z,
+            wheel * 1.12,
+            0.024,
+            wheel * 1.12,
+            0,
+            0,
+            PI / 2,
+          )
+        }
+        far.box(0xff3524, s * (W - 0.277), belt - 0.131, L - 0.022, 0.439, 0.17, 0.072)
+        far.box(0xffefcf, s * (W - 0.277), belt - 0.138, -L + 0.022, 0.453, 0.15, 0.082)
+        far.box(dark, 0, 0.393, s * L, w - 0.059, 0.149, 0.04)
       }
-      far.box(0xff3524, s * (W - 0.277), belt - 0.131, L - 0.022, 0.439, 0.17, 0.072)
-      far.box(0xffefcf, s * (W - 0.277), belt - 0.138, -L + 0.022, 0.453, 0.15, 0.082)
-      far.box(dark, 0, 0.393, s * L, w - 0.059, 0.149, 0.04)
-    }
+    } else sorenFar(far, color, shape)
     const distant = far.finish(root, matte, false)
     distant.visible = false
     root.userData.townCar = true

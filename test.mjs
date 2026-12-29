@@ -272,6 +272,117 @@ assert.deepEqual(
     triangles,
   )
 }
+
+{
+  // Soren: custom curved shell, lamps, interior, LOD and lamps that answer the controls.
+  const { sorenGeometry } = await import('./src/soren.js')
+  const part = sorenGeometry(0xc9ced3, { dynamic: true })
+  for (const name of ['paint', 'trim', 'chrome', 'glass', 'lens', 'lit', 'interior']) {
+    assert(part.parts[name].p.length > 0, name)
+    assert(part.parts[name].p.every(Number.isFinite), name)
+    assert(part.parts[name].i.length % 3 === 0, name)
+  }
+  assert(part.stop.p.length > 0 && part.reverse.p.length > 0 && part.blink.p.length > 0)
+  // mirror symmetry: every vertex has a partner across the centre plane
+  const mirror = (P) => {
+    const cell = (x, y, z) => `${Math.round(x * 500)},${Math.round(y * 500)},${Math.round(z * 500)}`
+    const set = new Set()
+    for (let i = 0; i < P.p.length; i += 3) set.add(cell(P.p[i], P.p[i + 1], P.p[i + 2]))
+    let ok = 0
+    for (let i = 0; i < P.p.length; i += 3) {
+      const [x, y, z] = [P.p[i], P.p[i + 1], P.p[i + 2]]
+      let hit = false
+      for (let dx = -1; dx <= 1 && !hit; dx++)
+        for (let dy = -1; dy <= 1 && !hit; dy++)
+          for (let dz = -1; dz <= 1 && !hit; dz++)
+            hit = set.has(
+              `${Math.round(-x * 500) + dx},${Math.round(y * 500) + dy},${Math.round(z * 500) + dz}`,
+            )
+      if (hit) ok++
+    }
+    return ok / (P.p.length / 3)
+  }
+  assert(mirror(part.parts.paint) > 0.98, 'paint symmetry')
+  assert(mirror(part.parts.glass) > 0.9, 'glass symmetry')
+  assert(mirror(part.parts.lit) > 0.95, 'lamp symmetry')
+  assert(mirror(part.parts.trim) > 0.9, 'trim symmetry')
+  // the cabin is deliberately not symmetric (driver wheel and door card only)
+  assert(mirror(part.parts.interior) < 0.95, 'interior asymmetry')
+  // real Soren dimensions: body within 1.84 x 4.56, wheelbase 2.671
+  let x0 = 9,
+    x1 = -9,
+    z0 = 9,
+    z1 = -9
+  const all = [...Object.values(part.parts), part.stop, part.reverse]
+  for (const P of all)
+    for (let i = 0; i < P.p.length; i += 3) {
+      x0 = Math.min(x0, P.p[i])
+      x1 = Math.max(x1, P.p[i])
+      z0 = Math.min(z0, P.p[i + 2])
+      z1 = Math.max(z1, P.p[i + 2])
+    }
+  assert(x1 - x0 < 2.01 && x1 - x0 > 1.75, 'width with mirrors ' + (x1 - x0))
+  assert(z1 - z0 < 4.62 && z1 - z0 > 4.4, 'length ' + (z1 - z0))
+  // catalogue width 1.72 m and height 1.46 m are the body, without mirrors
+  let bx0 = 9,
+    bx1 = -9,
+    by1 = -9
+  const body = part.parts.paint.p
+  for (let i = 0; i < body.length; i += 3) {
+    by1 = Math.max(by1, body[i + 1])
+    // doors and quarters give the 1.72 m catalogue body width; mirrors and bumper corners sit outside
+    if (Math.abs(body[i + 2]) > 1.3) continue
+    if (body[i + 1] > 1.02 && body[i + 2] < -0.5) continue
+    bx0 = Math.min(bx0, body[i])
+    bx1 = Math.max(bx1, body[i])
+  }
+  // 1.72 m door skin plus the thin side rub strips
+  assert(Math.abs(bx1 - bx0 - 1.72) < 0.1, 'body width ' + (bx1 - bx0))
+  assert(Math.abs(by1 - 1.46) < 0.02, 'roof height ' + by1)
+  const car = automobile(8, 0xc9ced3, false, true)
+  const { wheels, chassis, brakeLight, roll, deform, hazards } = car.userData
+  assert.equal(wheels.length, 4)
+  assert(Math.abs(wheels[0].hub.position.y - 0.3105) < 0.01)
+  assert(Math.abs(wheels[0].hub.position.z - wheels[1].hub.position.z) - 2.671 < 0.02)
+  assert.equal(wheels[0].hub.position.x, -0.725)
+  assert.equal(wheels[2].hub.position.x, 0.72)
+  const coat = chassis.children.flatMap((m) => m.children).find((m) => m.material?.clearcoat > 0.5)
+  assert(coat && coat.material.clearcoatRoughness < 0.12, 'Soren clearcoat paint')
+  assert(brakeLight && brakeLight.visible === false)
+  roll(1, 0.2, true, false)
+  assert.equal(brakeLight.visible, true)
+  roll(1, 0, false, true)
+  assert.equal(brakeLight.visible, false)
+  assert.equal(hazards.visible, false)
+  roll(1, 0, false, false, 0, 0, false, true)
+  assert.equal(hazards.visible, true)
+  hazards.visible = false
+  assert.equal(typeof deform, 'function')
+  deform(20, 1)
+  car.traverse((child) => {
+    if (!child.geometry) return
+    for (const attr of Object.values(child.geometry.attributes))
+      assert.ok(attr.array.every(Number.isFinite), 'Soren ' + attr.name)
+  })
+  // traffic clone and the one-mesh far model
+  const parked = automobile(8, 0xc9ced3)
+  assert.equal(parked.userData.townCar, true)
+  assert(parked.children[2].visible === false)
+  let player = 0,
+    parkedTris = 0
+  car.traverse((o) => {
+    if (o.geometry) player += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3
+  })
+  parked.children[0].traverse((o) => {
+    if (o.geometry) parkedTris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3
+  })
+  assert(player > 20000 && player < 60000, 'Soren triangles ' + player)
+  assert(parkedTris > 13000 && parkedTris < 21000, 'Soren traffic batches ' + parkedTris)
+  console.log(
+    'PASS Soren shell, symmetry, dimensions, lamps, clearcoat, deformation, LOD, triangles',
+    player,
+  )
+}
 const upgraded = restoreState({
   owned: [0, 1, 4, 5, 6],
   vehicle: 4,
@@ -686,9 +797,9 @@ for (const [i, spec] of vehicles.entries()) {
   assert.equal(other.children[0].children[0].geometry, same.children[0].children[0].geometry)
   setCarRange(other, 55, 1)
   assert(!other.children[0].visible && same.children[0].visible)
-  assert(
-    other.children[2].geometry.index.count < other.children[0].children[0].geometry.index.count * 0.25,
-  )
+  // the painted shell may sit in a deformation group, so look for the first real mesh
+  const near = other.children[0].children.find((c) => c.geometry) ?? other.children[0].children[0]
+  assert(other.children[2].geometry.index.count < near.geometry.index.count * 0.25)
   setCarRange(other, 18, 1)
   assert(other.children[0].visible)
 }
