@@ -1,6 +1,7 @@
 import { peykan, peykanWheel } from './peykan'
 import { soren as sorenCar, sorenWheel, sorenFar } from './soren.js'
 import { pride as prideCar, prideWheel, prideFar } from './pride.js'
+import { p405 as p405Car, p405Wheel, p405Far } from './p405.js'
 import { blows, reachAt } from './boxing'
 import { finishSleeve, sunriseHead, sunriseCoat, sunriseArm, satin } from './sunrise'
 import { deformable } from './impact'
@@ -769,9 +770,11 @@ export function automobile(id, color, police = false, driveable = false) {
   const shape =
     id === 0
       ? prideCar(b, lights, id, color, w, len, driveable, indicators)
-      : id === 8
-        ? sorenCar(b, lights, id, color, w, len, driveable, indicators)
-        : (id === 11 ? peykan : localCar)(b, lights, id, color, w, len, driveable, indicators)
+      : id === 1
+        ? p405Car(b, lights, id, color, w, len, driveable, indicators)
+        : id === 8
+          ? sorenCar(b, lights, id, color, w, len, driveable, indicators)
+          : (id === 11 ? peykan : localCar)(b, lights, id, color, w, len, driveable, indicators)
   const { wheel, axleF, axleB, belt, roof, back, c, pickup, soren, glx, hatch } = shape
   if (police) {
     for (const s of [-1, 1]) {
@@ -801,9 +804,9 @@ export function automobile(id, color, police = false, driveable = false) {
     tagCar(
       plates,
       id,
-      id === 0 ? 3.735 : id === 8 ? 4.245 : len,
-      id === 8 ? 0.7 : id === 0 ? 0.706 : id === 11 ? 0.602 : pickup ? 0.585 : 0.685,
-      id === 0 ? 3.788 : id === 8 ? 4.395 : len,
+      id === 0 ? 3.735 : id === 1 ? 4.32 : id === 8 ? 4.245 : len,
+      id === 8 ? 0.7 : id === 0 ? 0.706 : id === 1 ? 0.655 : id === 11 ? 0.602 : pickup ? 0.585 : 0.685,
+      id === 0 ? 3.788 : id === 1 ? 4.34 : id === 8 ? 4.395 : len,
     )
     const wheels = [],
       stop = new Batch(),
@@ -817,6 +820,7 @@ export function automobile(id, color, police = false, driveable = false) {
         if (id === 11) peykanWheel(parts, side, wheel)
         else if (id === 8) sorenWheel(parts, side)
         else if (id === 0) prideWheel(parts, side)
+        else if (id === 1) p405Wheel(parts, side)
         else tire(parts, 0, 0, 0, side, wheel, pickup, soren || hatch, true)
         const rim = parts.finish(hub, enamel)
         wheels.push({ hub, rim, side, front: axle < 0 })
@@ -899,7 +903,7 @@ export function automobile(id, color, police = false, driveable = false) {
     const front = pickup ? -1.31 : -1.19
     const a = front + (pickup ? 0.287 : hatch ? 0.82 : 0.562)
     const dy = roof - belt
-    if (id !== 8 && id !== 0) {
+    if (id !== 8 && id !== 0 && id !== 1) {
       far.box(color, 0, (belt + 0.266) / 2, 0, w, belt - 0.266, len - 0.086)
       far.box(dark, 0, 0.276, 0, w - 0.22, 0.18, len - 0.427)
       far.box(color, 0, roof, (a + c) * 0.5, w - 0.27, 0.072, c - a + 0.09)
@@ -957,7 +961,8 @@ export function automobile(id, color, police = false, driveable = false) {
         far.box(dark, 0, 0.393, s * L, w - 0.059, 0.149, 0.04)
       }
     } else if (id === 8) sorenFar(far, color, shape)
-    else prideFar(far, color, shape)
+    else if (id === 0) prideFar(far, color, shape)
+    else p405Far(far, color, shape)
     const distant = far.finish(root, matte, false)
     distant.visible = false
     root.userData.townCar = true

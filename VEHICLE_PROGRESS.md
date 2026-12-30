@@ -1,13 +1,13 @@
 # Vehicle visual overhaul — progress
 
-Branch: `feat/vehicles-pride` (cut from `feat/vehicles-soren` head `8dfef8b`). Soren work remains on `feat/vehicles-soren` and was published to the preview site earlier. The Pride branch is local only, not merged or published. Version stays **1.20.1**; `main` untouched.
+Branch: `feat/vehicles-p405` (cut from `feat/vehicles-pride` head `0e0f5b7`). Soren work remains on `feat/vehicles-soren` and is approved on the preview. The Pride work is on `feat/vehicles-pride` and is approved on the preview too (commit `0e0f5b7`, preview workflow run `52652418583`, Pages deployment run `52652473774`). The 405 branch is not merged and not published. Version stays **1.20.1**; `main` untouched.
 
 ## Vehicle inventory (ids are frozen: saves, traffic, police and prices depend on them)
 
 | id | نام | kind | model today | visual overhaul |
 | -- | --- | ---- | ----------- | --------------- |
-| 0 | پراید ۱۳۱ | car | **`src/pride.js` (new, this branch)** | **Pride 131 rebuild done** |
-| 1 | پژو ۴۰۵ | car | `localCar` | not started |
+| 0 | پراید ۱۳۱ | car | **`src/pride.js`** | **Pride 131 rebuild done, approved on preview** |
+| 1 | پژو ۴۰۵ | car | **`src/p405.js` (new, this branch)** | **405 GL rebuild done** |
 | 2 | پژو ۲۰۶ | car | `localCar` | not started |
 | 3 | سمند | car / police | `localCar` | not started |
 | 4 | پیکاپ | car | `localCar` (`pickup`) | not started |
@@ -19,7 +19,7 @@ Branch: `feat/vehicles-pride` (cut from `feat/vehicles-soren` head `8dfef8b`). S
 | 10 | موتور | bike | `motorcycle` | not started |
 | 11 | پیکان کلاسیک | car | `src/peykan.js` (custom, previous work) | reference for this pass |
 
-Physics, collision sizes (`sizes[8] = [1.84, 4.56]`, `sizes[0] = [1.63, 4.02]`), prices, the garage, saves (`farar1`, `farar1-backup`), multiplayer, safe house, car-vs-pedestrian and car-vs-armed-enemy collisions are unchanged. `src/soren.js` and `src/pride.js` only replace the **visual** models for ids 8 and 0.
+Physics, collision sizes (`sizes[8] = [1.84, 4.56]`, `sizes[0] = [1.63, 4.02]`, `sizes[1] = [1.8, 4.52]`), prices, the garage, saves (`farar1`, `farar1-backup`), multiplayer, safe house, car-vs-pedestrian and car-vs-armed-enemy collisions are unchanged. `src/soren.js`, `src/pride.js` and `src/p405.js` only replace the **visual** models for ids 8, 0 and 1. id 7 (405 GLX) still uses `localCar` and stays visually different.
 
 ## Samand Soren (id 8) — Soren Plus refine — done, approved to preview
 
@@ -109,7 +109,9 @@ Per-material counts are from the offline preview and include the four wheels in 
 
 The existing Soren checks still pass: finite parts, mirror symmetry, body width 1.72 m, roof 1.46 m, width with mirrors < 2.01 m, length 4.4–4.62 m, wheel radius 0.3105, hubs ±0.725/0.720, wheelbase 2.671, clearcoat, brake/reverse/hazard response, deformation, traffic clone and far LOD, and triangle caps. `refs/measure.mjs` was added as a local dev helper; `refs/` is not committed.
 
-## Saipa Pride 131 SE (id 0) — curved-shell rebuild
+## Saipa Pride 131 SE (id 0) — curved-shell rebuild — done, approved on preview
+
+**Status: done and approved on the preview.** The Pride is on `feat/vehicles-pride` at `0e0f5b7` and was published to <https://gvhd76.github.io/farar-city/preview/> with the refined Soren Plus; `main`, the live root and version 1.20.1 were not changed. Not merged.
 
 **Built:** `src/pride.js` is a self-contained curved-shell builder copied in structure from `src/soren.js`: the same `Part` mesh builder, profile functions, `finish` / `dynamic` / `deform` contract, traffic and far-LOD pipeline, and the same 7-material `skyPatch` setup (paint, trim, chrome, glass, lens, lit, interior; private material cache key prefixed `pride`). No badges, names, plate text or logos. The chassis collision size stays `[1.63, 4.02]`. Only `src/models.js` was rewired for id 0 (`prideCar`, `prideWheel`, `prideFar`, `tagCar` dimensions 3.788 / 3.735 / 0.706).
 
@@ -225,6 +227,100 @@ The preview paints its own night backdrop (skyline, lit windows, lamp bokeh, wet
 - The night shot is a synthetic software backdrop, not the game city, with no real traffic, weather or dynamic shadows.
 - Ground clearance, exact wheel offset/rim width, plan view and dimensioned body drawings are still unverified.
 
+## Peugeot 405 GL (id 1) — curved-shell rebuild
+
+**Built:** `src/p405.js` is a self-contained curved-shell builder copied in structure from `src/pride.js` / `src/soren.js`: the same `Part` mesh builder, profile functions (`xMax`, `shoulderY`, `hoodY`, `deckY`, `roofY`, `edgeX`, `edgeY`, `sideX`, `topRowX`), `finish` / `dynamic` / `deform` contract, traffic and far-LOD pipeline, and the same 7-material `skyPatch` setup (paint, trim, chrome, glass, lens, lit, interior; private material cache key prefixed `p405`). The lamp layers match Soren and Pride: head lamps (lit reflectors + clear lens), stop/brake, reverse and hazard on the dynamic meshes driven by `roll()`, plus the baked ground-shadow plane. No badges, names, plate text or logos. The chassis collision size stays `[1.8, 4.52]`. Only `src/models.js` was rewired for id 1 (`p405Car`, `p405Wheel`, `p405Far`, `tagCar` dimensions 4.32 / 4.34 / 0.655). id 7 (405 GLX) still uses `localCar` and keeps its own shape (checked in the test).
+
+### References and specifications
+
+- Notes, licences and all spec sources: `refs/p405/NOTES.md`.
+- Real photos saved in `refs/p405/`: `front-34-left.jpg` and `front-34-right.jpg` (Iranian-built pre-facelift 405 in Iran / Arak — Parsa 2au CC BY-SA 4.0; gire_3pich2005 FAL), `straight-front.jpg` and `rear.jpg` (1992 405 GLT 1.6i, same pre-facelift body — Rutger van der Maar, CC BY 2.0), `side.jpg` (405 sedan side profile — 328cia, public domain), `wheel-closeup.jpg` (14-inch steel wheel with dome hubcap and bumper strip — gire_3pich2005, FAL), `rear-in-iran.jpg` (later Iranian 405 GLX rear, kept only to see what id 7 looks like so the two stay distinct — gire_3pich2005, FAL). All are public-road Commons photos, no game screenshots.
+
+| item | value | source |
+| ---- | ----- | ------ |
+| length | 4.408 m | en / fa / fr / de / pl Wikipedia |
+| width (body) | 1.694 m used in the model | sources give 1,690–1,716 mm (fa 1,704, fr/pl 1,714, en 1,716 likely with mirrors, de 1,695–1,715, it 1,690) |
+| height | 1.406 m | fr / de / pl Wikipedia (it 1,410; en/fa range 1,390–1,450) |
+| wheelbase | 2.669 m (axles −1.355 / +1.314; front overhang 0.849, rear overhang 0.890) | en / fa Wikipedia (pl 2,670) |
+| track front / rear | 1.418 / 1.414 m — **unverified**, hubs at ±0.709 / ±0.707 | commonly quoted figure; web search unavailable |
+| tyres | 185/65 R14 (`WR = 0.29805`, rim 0.1778) | car.ir 405 GLX / SLX sheets |
+| kerb weight | 1,020–1,100 kg across GL/GLX (`dims.kerbKg = 1060` mid value) | en Wikipedia lower bound; car.ir GLX 1,100 kg, SLX 1,120 kg |
+| ground clearance | **≈140 mm, unverified** | no reliable source found; model sets the rocker at 0.175 m and the floor at 0.19 m |
+
+The 405 is 0.473 m longer, 0.089 m wider, 0.049 m lower and has a 0.324 m longer wheelbase than the Pride, with a longer bonnet and a bigger rear overhang. It is 0.126 m shorter and 0.054 m lower than the Soren Plus, on 14-inch steel wheels instead of 15-inch alloys.
+
+### Geometry — parts, lamps, cabin
+
+- **Body shell:** curved side shells with rolled arch lips (`ARCH = 0.34`), long flat bonnet with two shallow creases (ridge + trough) running from the cowl to the grille, a slim body-side crease running under the glass from the front wing to the tail, an upright glasshouse with thin A and B pillars and a black B-pillar/rear-door frame, a short high boot with trailing lip, and bumper-profile lofts at both ends. Arch liners and an underbody pan close the gap beneath the sills.
+- **Front face and grille:** wide slim grille (`top 0.792 / bottom 0.736`, half-width 0.355 / 0.335) with a thin chrome edge, dark recessed backing, three fine bright bars and black dividers; no badge. Blank plate holder sits on the bumper face.
+- **Head lamps:** broad rectangular units starting beside the grille (`x 0.37`), sitting flush under the bonnet line, wrapping the fender corner and 0.08 m onto the fender. Black housing and bezel, two reflector cells, warm position strip along the bottom, black divider, amber corner chamber and rib, slim amber indicator overlay, clear outer lens.
+- **Tail lamps:** wide rectangular corner units from `x 0.47`, red lens field with brighter red bands, clear reverse window, amber hazard layer on the quarter wrap, dark red outer lens and black bezel. Stop, reverse and hazard follow the same `roll()` interface as Soren and Pride.
+- **Rear face and boot:** pre-facelift black ribbed panel across the boot face between the lamps (dark panel with six ribs), blank plate holder above the bumper, boot lid shut seam and lid lip, trailing boot roll-over. The later GLX body-colour boot and lamps are deliberately not copied (id 7 keeps them).
+- **Bumpers:** simple body-colour front and rear bumpers with a dark lower lip, a narrow lower air slot, and a thin black rubbing strip wrapping the corners at the same height as the door strip.
+- **Wheels:** 14-inch steel rims (`p405Wheel`) with 185/65 R14 tyre profile, dark barrel, bright steel rim lip, brake drum, and full dome hubcaps (stepped dish, blank centre, chrome ring, ten small vent slots). Traffic copies use 12-segment static wheels.
+- **Details:** black door handles and mirrors, thin black side rubbing strip with a fine satin upper line, amber side repeaters, fuel door on the right rear quarter, aerial on the right front wing near the cowl, single exhaust tip on the left, underbody pan and dark sill/rocker.
+- **Cabin (exterior views only; the in-car camera still uses `src/cabin.js`):** grey dashboard, instrument binnacle, centre stack with radio and heater controls, manual gear lever and handbrake, three-spoke steering wheel, two front seats with headrests, rear bench, door cards, headliner, rear-view mirror, sun visors, parcel shelf and high-mount stop lamp.
+
+### Budget (measured in `test.mjs` and `refs/measure-p405.mjs`)
+
+| mesh | triangles |
+| ---- | --------- |
+| paint shell | 5 100 |
+| trim (body only; tyres and dark wheel parts are in the wheel hubs) | 2 820 |
+| chrome (body only) | 488 |
+| glass | 428 |
+| lamp lenses | 120 |
+| lit lamp interiors / reflectors / lit lens colours | 284 |
+| interior | 2 168 |
+| body subtotal (7 material meshes) | 11 408 |
+| 4 player wheel hubs | 4 × 948 = 3 792 |
+| 2 number-plate label planes | 4 |
+| baked ground-shadow plane | 2 |
+| brake / reverse / hazard layers (hidden unless active) | 32 / 12 / 32 |
+| **player's car total** | **15 282** (visible at rest 15 206) — **7 998 below Soren's 23 280**, under the 23 280 cap |
+| traffic / parked 405 (no interior, static wheels merged into trim/chrome) | **13 204** total including the far LOD; visible body 12 604 + shadow 2 = **12 606** |
+| far LOD (`p405Far`, one vertex-colour Lambert mesh, hidden in parked/pride) | **598** (below Soren's 610) |
+
+**Draw calls** (visible meshes at rest, counted in `refs/measure-p405.mjs`): **14 for the player's car** — 7 material meshes (paint, trim, chrome, glass, lens, lit, interior), 2 number-plate label planes, 4 wheel hub meshes and 1 baked ground-shadow plane; plus up to 3 hidden dynamic lamp meshes when braking / reversing / hazards are active. **7 per traffic copy** (6 body meshes including merged static wheels + shadow plane). **1 mesh** for the far LOD, which replaces the traffic chassis beyond the quality distance.
+
+**Measured proportions** (`node` check on the geometry): painted shell length 4.410 m, body width 1.699 m, roof height 1.407 m, overall width with mirrors 1.835 m. The real car is 4.408 × 1.694 × 1.406 m.
+
+### Verification
+
+| command | result |
+| ------- | ------ |
+| `node --check src/p405.js src/models.js` | pass |
+| `npm test` | **47 PASS, exit 0**; includes a new 405 check (finite parts, symmetry, 4.41 × 1.70 × 1.41 m proportions, 14-inch wheels, wheelbase 2.669, clearcoat, paint as first chassis mesh, brake/reverse/hazard response, deformation, traffic clone, far LOD, triangle cap, id 7 GLX still separate) and reports `15282 12604 598` |
+| `npm run build` | pass (exit 0); output `public/samples.bin 803 664 bytes` and a rebuilt `public/app.js` (1.1 MB). Build output in `public/` was restored/removed before committing. |
+
+`refs/measure-p405.mjs` and `refs/preview-p405.mjs` are local dev helpers; see `refs/p405/NOTES.md` for the reference sources.
+
+### Renders (software rasteriser, local `refs/renders/`)
+
+Offline renders were made with the 405 version of the Node software rasteriser (`refs/preview-p405.mjs`) from the same camera angles as Soren's and Pride's renders, saved with a `p405-` prefix:
+
+- `refs/renders/p405-rear-centre.png` — rear centre
+- `refs/renders/p405-front-34-left.png` — front 3/4 left (camera at the car's front-left)
+- `refs/renders/p405-front-34-right.png` — front 3/4 right
+- `refs/renders/p405-front-straight.png` — straight-on front
+- `refs/renders/p405-side.png` — side profile
+- `refs/renders/p405-night-city-driving.png` — night city driving (front 3/4)
+
+As with Soren and Pride, the preview paints its own night backdrop and is **not the game renderer**: real Three.js materials, clearcoat reflections, transparency sorting, shadows and lamp brightness were not seen in-game. The faint pink patches near the cowl in the front views are the tail-lamp lenses showing through in the software preview (same preview artifact as the Pride front render), not geometry on the bonnet.
+
+### What still differs from the photos
+
+- The shell remains a clean curved-shell approximation: bumper faces show broad soft radii and faceting, wheel-arch lips and shut lines are surface strips rather than true gaps, and the boot/quarter and bumper-to-body transitions are simpler than the real pressings.
+- The slim grille reads as three fine bright bars inside a thin chrome edge; the real grille has a finer mesh texture and slightly deeper chrome edge.
+- The rectangular lamps read as clean blocks with a bright reflector field; the real units have finer ribbing and sculpted reflectors, and the clear lenses read flat in the software preview.
+- The black ribbed rear panel is six simple ribs; the real panel has finer ribbing, a recessed lock and the model lettering, which is intentionally left out (no badges or text).
+- Steel wheels approximate the real rim/hubcap profile; the dome hubcap is a stepped dish with ten simple slots, not the exact pressing. Tyre sidewalls are plain.
+- Mirrors, door handles and rubbing strips are simple shapes; the real car's mirror base and handle recesses are more detailed.
+- The interior is deliberately low-poly (blocky dash, seats and controls) and was only checked through the windows / software preview.
+- No badges or readable text are present as required. Plate holders are blank geometry; the game still overlays its existing fictional `tagCar` plates at runtime.
+- The night shot is a synthetic software backdrop, not the game city, with no real traffic, weather or dynamic shadows.
+- **Unverified:** track width (1.418 / 1.414 m is commonly quoted, not confirmed from a fetched source), ground clearance, exact kerb weight of the plain GL, exact wheel offset/rim width, plan-view body shape, and the real pressings/brochure drawings. The in-game WebGL look of the 405 was not checked yet.
+
 ## Missing references (needed for a fully faithful model)
 
 - Top / plan view photo or drawing of the Soren Plus (roof and glass plan, bumper plan).
@@ -233,10 +329,12 @@ The preview paints its own night backdrop (skyline, lit windows, lamp bokeh, wet
 - Exact wheel offsets / rim width (ET) for the 15" eight-spoke alloy.
 - Official IKCO Soren Plus brochure or body repair manual (panel gaps, lamp part shapes).
 - Pride 131 SE: a citable ground-clearance figure specific to the 131 SE (the 160 mm used is the WA-platform figure, not confirmed on car.ir or Wikipedia), track width, exact wheel offset/rim width (ET), and plan/side dimensioned drawings.
+- Peugeot 405 GL: a citable source for front/rear track (1,418 / 1,414 mm is unverified), ground clearance, kerb weight of the plain GL, exact wheel offset/rim width (ET), and dimensioned side/plan drawings; a photo of the rear of a pre-facelift Iranian GL (the ribbed rear panel is taken from a European 1992 405 with the same body).
 
 ## Next steps
 
-1. Look at Pride id 0 in a real browser / the game on `feat/vehicles-pride`: check stance (should sit higher on 13-inch wheels), paint and clearcoat, lamp brightness at night, hazard/brake/reverse layers, plate label fit on the blank holders, and roof shading; tune materials if needed.
-2. Decide whether to merge `feat/vehicles-pride` into `feat/vehicles-soren` / preview it; it is local-only and not merged or published.
-3. Apply the same `Part`-builder approach to the remaining cars in order: 1/7 پژو ۴۰۵, 3 سمند, 2 پژو ۲۰۶, 4 پیکاپ; bikes afterwards.
-4. Extend this file with each vehicle's references, budget and checks.
+1. Look at the 405 (id 1) in a real browser / the game on `feat/vehicles-p405`: check stance on 14-inch steel wheels, the slim grille and rectangular lamps, the ribbed rear panel, paint and clearcoat, lamp brightness at night, hazard/brake/reverse layers, plate label fit on the blank holders, and traffic/police copies; tune materials if needed.
+2. Look at the Pride (id 0) in the game on the preview; it is approved on the preview but the WebGL look was not reviewed here.
+3. Rebuild the 405 GLX (id 7) later on the same `Part` builder with its own facelift front, body-colour boot and lamps, so it stays visually different from id 1.
+4. Apply the same `Part`-builder approach to the remaining cars in order: 3 سمند, 2 پژو ۲۰۶, 4 پیکاپ; bikes afterwards.
+5. Extend this file with each vehicle's references, budget and checks.
