@@ -1,0 +1,43 @@
+{
+  "query": "Honda CG125",
+  "fetched": "2026-12-31",
+  "source": "Wikimedia Commons",
+  "files": [
+    {
+      "file": "refs/cg125/01-hondacg125.jpg",
+      "title": "File:HondaCG125.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:HondaCG125.jpg",
+      "licence": "CC BY-SA 3.0",
+      "artist": "User:harris000",
+      "width": 1200,
+      "height": 857
+    },
+    {
+      "file": "refs/cg125/02-cg125-1.jpg",
+      "title": "File:CG125 1.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:CG125_1.jpg",
+      "licence": "Public domain",
+      "artist": "No machine-readable author provided. Cg125 assumed (based on copyright claims).",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "file": "refs/cg125/03-honda-cg125-01.jpg",
+      "title": "File:Honda CG125 01.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Honda_CG125_01.jpg",
+      "licence": "CC BY 2.0",
+      "artist": "Reg Mckenna",
+      "width": 1200,
+      "height": 989
+    },
+    {
+      "file": "refs/cg125/04-honda-cg125-orange.jpg",
+      "title": "File:Honda CG125 orange.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Honda_CG125_orange.jpg",
+      "licence": "CC BY 2.0",
+      "artist": "microPledge",
+      "width": 1200,
+      "height": 900
+    }
+  ]
+}

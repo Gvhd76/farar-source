@@ -1,0 +1,43 @@
+{
+  "query": "Honda CB400 Super Four",
+  "fetched": "2026-12-31",
+  "source": "Wikimedia Commons",
+  "files": [
+    {
+      "file": "refs/cb400/01-honda-cb400-super-four.jpg",
+      "title": "File:Honda CB400 Super Four.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Honda_CB400_Super_Four.jpg",
+      "licence": "Public domain",
+      "artist": "Sunblock at English Wikipedia",
+      "width": 1200,
+      "height": 800
+    },
+    {
+      "file": "refs/cb400/02-cb400sf-2.jpg",
+      "title": "File:CB400SF 2.JPG",
+      "page": "https://commons.wikimedia.org/wiki/File:CB400SF_2.JPG",
+      "licence": "CC BY-SA 3.0",
+      "artist": "Original uploader was みかんの国のバイク糊 at ja.wikipedia",
+      "width": 1200,
+      "height": 848
+    },
+    {
+      "file": "refs/cb400/03-honda-cb400-super-bol-d-or.jpg",
+      "title": "File:Honda CB400 SUPER BOL D'OR.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Honda_CB400_SUPER_BOL_D%27OR.jpg",
+      "licence": "CC BY 3.0",
+      "artist": "Laitche",
+      "width": 1200,
+      "height": 726
+    },
+    {
+      "file": "refs/cb400/04-cb400-and-fzx750-motor-cycle001.jpg",
+      "title": "File:CB400 and FZX750 Motor Cycle001.JPG",
+      "page": "https://commons.wikimedia.org/wiki/File:CB400_and_FZX750_Motor_Cycle001.JPG",
+      "licence": "CC BY 3.0",
+      "artist": "hashi photo",
+      "width": 1200,
+      "height": 800
+    }
+  ]
+}

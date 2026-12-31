@@ -1,0 +1,34 @@
+{
+  "query": "Peugeot 405 Iran",
+  "fetched": "2026-12-31",
+  "source": "Wikimedia Commons",
+  "files": [
+    {
+      "file": "refs/p405glx/02-peugeot-405-arak-3.jpg",
+      "title": "File:Peugeot 405-Arak 3.JPG",
+      "page": "https://commons.wikimedia.org/wiki/File:Peugeot_405-Arak_3.JPG",
+      "licence": "FAL",
+      "artist": "gire_3pich2005",
+      "width": 1200,
+      "height": 778
+    },
+    {
+      "file": "refs/p405glx/03-peugeot-405-arak-1.jpg",
+      "title": "File:Peugeot 405-Arak 1.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Peugeot_405-Arak_1.jpg",
+      "licence": "FAL",
+      "artist": "gire_3pich2005",
+      "width": 1200,
+      "height": 865
+    },
+    {
+      "file": "refs/p405glx/04-peugeot-405-arak-2.jpg",
+      "title": "File:Peugeot 405-Arak 2.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Peugeot_405-Arak_2.jpg",
+      "licence": "FAL",
+      "artist": "gire_3pich2005",
+      "width": 1200,
+      "height": 800
+    }
+  ]
+}

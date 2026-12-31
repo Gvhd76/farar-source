@@ -1,0 +1,16 @@
+{
+  "query": "Paykan",
+  "fetched": "2026-12-31",
+  "source": "Wikimedia Commons",
+  "files": [
+    {
+      "file": "refs/classic/01-peykan.jpg",
+      "title": "File:Peykan.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Peykan.jpg",
+      "licence": "CC BY-SA 2.5",
+      "artist": "Fabienkhan",
+      "width": 1200,
+      "height": 677
+    }
+  ]
+}

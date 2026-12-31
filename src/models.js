@@ -2,6 +2,15 @@ import { peykan, peykanWheel } from './peykan'
 import { soren as sorenCar, sorenWheel, sorenFar } from './soren.js'
 import { pride as prideCar, prideWheel, prideFar } from './pride.js'
 import { p405 as p405Car, p405Wheel, p405Far } from './p405.js'
+import { p206 as p206Car, p206Wheel, p206Far } from './p206.js'
+import { samand as samandCar, samandWheel, samandFar } from './samand.js'
+import { pickup as pickupCar, pickupWheel, pickupFar } from './pickup.js'
+import { classic as classicCar, classicWheel, classicFar } from './classic.js'
+import { p405glx as glxCar, p405glxWheel as glxWheel, p405glxFar as glxFar } from './p405glx.js'
+import { cg125 } from './cg125.js'
+import { cb125 } from './cb125.js'
+import { cb400 } from './cb400.js'
+import { xl125 } from './xl125.js'
 import { blows, reachAt } from './boxing'
 import { finishSleeve, sunriseHead, sunriseCoat, sunriseArm, satin } from './sunrise'
 import { deformable } from './impact'
@@ -761,25 +770,32 @@ export function automobile(id, color, police = false, driveable = false) {
   const [w, len] = sizes[id],
     L = len / 2,
     W = w / 2
-  if (isBike(id)) return motorcycle(root, id, color, w, len)
+  if (isBike(id)) {
+    const bikes = { 5: cb125, 6: cg125, 9: cb400, 10: xl125 }
+    return bikes[id] ? bikes[id](root, id, color) : motorcycle(root, id, color, w, len)
+  }
   const key = id + ':' + color
   if (!driveable && !police && stock.has(key)) return stock.get(key).clone()
   const b = new Batch(),
     lights = new Batch(),
     indicators = driveable ? new Batch() : null
-  const shape =
-    id === 0
-      ? prideCar(b, lights, id, color, w, len, driveable, indicators)
-      : id === 1
-        ? p405Car(b, lights, id, color, w, len, driveable, indicators)
-        : id === 8
-          ? sorenCar(b, lights, id, color, w, len, driveable, indicators)
-          : (id === 11 ? peykan : localCar)(b, lights, id, color, w, len, driveable, indicators)
+  const builders = {
+    0: prideCar,
+    1: p405Car,
+    8: sorenCar,
+    2: p206Car,
+    3: samandCar,
+    4: pickupCar,
+    11: classicCar,
+    7: glxCar,
+  }
+  const shape = (builders[id] || (id === 11 ? peykan : localCar))(b, lights, id, color, w, len, driveable, indicators)
   const { wheel, axleF, axleB, belt, roof, back, c, pickup, soren, glx, hatch } = shape
   if (police) {
+    const PW = shape.bodyHalf ?? W
     for (const s of [-1, 1]) {
-      b.box(0x078a70, s * (W + 0.024), 0.702, 0, 0.026, 0.172, len - 0.3)
-      b.box(0xfaf2db, s * (W + 0.044), 0.699, -0.402, 0.015, 0.119, 0.242)
+      b.box(0x078a70, s * (PW + 0.012), 0.702, 0, 0.026, 0.172, len - 0.3)
+      b.box(0xfaf2db, s * (PW + 0.03), 0.699, -0.402, 0.015, 0.119, 0.242)
     }
     b.box(dark, 0, roof + 0.072, 0, 0.894, 0.059, 0.197)
     lights.box(0xff2020, 0.205, roof + 0.157, 0, 0.4, 0.14, 0.18)
@@ -817,10 +833,14 @@ export function automobile(id, color, police = false, driveable = false) {
           parts = new Batch()
         hub.position.set(side * (shape.hubX ? shape.hubX[side < 0 ? 0 : 1] : W - 0.085), wheel, axle)
         root.add(hub)
-        if (id === 11) peykanWheel(parts, side, wheel)
-        else if (id === 8) sorenWheel(parts, side)
+        if (id === 8) sorenWheel(parts, side)
         else if (id === 0) prideWheel(parts, side)
         else if (id === 1) p405Wheel(parts, side)
+        else if (id === 2) p206Wheel(parts, side)
+        else if (id === 3) samandWheel(parts, side)
+        else if (id === 4) pickupWheel(parts, side)
+        else if (id === 7) glxWheel(parts, side)
+        else if (id === 11) classicWheel(parts, side)
         else tire(parts, 0, 0, 0, side, wheel, pickup, soren || hatch, true)
         const rim = parts.finish(hub, enamel)
         wheels.push({ hub, rim, side, front: axle < 0 })
@@ -903,7 +923,7 @@ export function automobile(id, color, police = false, driveable = false) {
     const front = pickup ? -1.31 : -1.19
     const a = front + (pickup ? 0.287 : hatch ? 0.82 : 0.562)
     const dy = roof - belt
-    if (id !== 8 && id !== 0 && id !== 1) {
+    if (![0, 1, 2, 3, 4, 7, 8, 11].includes(id)) {
       far.box(color, 0, (belt + 0.266) / 2, 0, w, belt - 0.266, len - 0.086)
       far.box(dark, 0, 0.276, 0, w - 0.22, 0.18, len - 0.427)
       far.box(color, 0, roof, (a + c) * 0.5, w - 0.27, 0.072, c - a + 0.09)
@@ -962,7 +982,12 @@ export function automobile(id, color, police = false, driveable = false) {
       }
     } else if (id === 8) sorenFar(far, color, shape)
     else if (id === 0) prideFar(far, color, shape)
-    else p405Far(far, color, shape)
+    else if (id === 1) p405Far(far, color, shape)
+    else if (id === 2) p206Far(far, color, shape)
+    else if (id === 3) samandFar(far, color, shape)
+    else if (id === 4) pickupFar(far, color, shape)
+    else if (id === 7) glxFar(far, color, shape)
+    else classicFar(far, color, shape)
     const distant = far.finish(root, matte, false)
     distant.visible = false
     root.userData.townCar = true
@@ -1128,7 +1153,7 @@ function motorcycle(root, id, color, w, len) {
   return root
 }
 export function seatRider(model, vehicle, lean = 0, id) {
-  const lift = (model.scale.x < 0.94 ? 0.252 : 0.207) + (id === 10 ? 0.13 : 0)
+  const lift = (model.scale.x < 0.94 ? 0.252 : 0.207) + (id === 10 ? 0.03 : 0)
   model.rotation.set(0, -vehicle.yaw, lean, 'YXZ')
   model.position.set(
     vehicle.x - Math.cos(vehicle.yaw) * Math.sin(lean) * lift,

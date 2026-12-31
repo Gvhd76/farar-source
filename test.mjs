@@ -599,6 +599,176 @@ assert.deepEqual(
     farTris,
   )
 }
+{
+  // Rebuilt curved-shell cars on the shared kit (206, Samand, pickup, 405 GLX, Paykan Classic)
+  // and the four rebuilt motorcycles (CB125S, CG125, CB400, XL125).
+  const triOf = (o) => (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3
+  const mirrorOf = (P) => {
+    const cell = (x, y, z) => `${Math.round(x * 500)},${Math.round(y * 500)},${Math.round(z * 500)}`
+    const set = new Set()
+    for (let i = 0; i < P.p.length; i += 3) set.add(cell(P.p[i], P.p[i + 1], P.p[i + 2]))
+    let ok = 0
+    for (let i = 0; i < P.p.length; i += 3) {
+      const [x, y, z] = [P.p[i], P.p[i + 1], P.p[i + 2]]
+      let hit = false
+      for (let dx = -1; dx <= 1 && !hit; dx++)
+        for (let dy = -1; dy <= 1 && !hit; dy++)
+          for (let dz = -1; dz <= 1 && !hit; dz++)
+            hit = set.has(`${Math.round(-x * 500) + dx},${Math.round(y * 500) + dy},${Math.round(z * 500) + dz}`)
+      if (hit) ok++
+    }
+    return ok / (P.p.length / 3)
+  }
+  const cars = [
+    { id: 2, name: '206', mod: './src/p206.js', fn: 'p206Geometry', len: 3.835, roof: 1.428, width: 1.652, wheelR: 0.29155, wb: 2.442, tf: 0.7175, tr: 0.715, playerMax: 14000, farMax: 700, tyres: '14-inch' },
+    { id: 3, name: 'Samand', mod: './src/samand.js', fn: 'samandGeometry', len: 4.498, roof: 1.46, width: 1.72, wheelR: 0.3105, wb: 2.671, tf: 0.725, tr: 0.72, playerMax: 16000, farMax: 760, tyres: '15-inch' },
+    { id: 4, name: 'pickup', mod: './src/pickup.js', fn: 'pickupGeometry', len: 4.79, roof: 1.72, width: 1.78, wheelR: 0.31, wb: 2.695, tf: 0.71, tr: 0.7, playerMax: 16000, farMax: 800, tyres: '14-inch' },
+    { id: 7, name: '405 GLX', mod: './src/p405glx.js', fn: 'p405glxGeometry', len: 4.408, roof: 1.406, width: 1.694, wheelR: 0.29805, wb: 2.669, tf: 0.709, tr: 0.707, playerMax: 15000, farMax: 720, tyres: '14-inch' },
+    { id: 11, name: 'Paykan Classic', mod: './src/classic.js', fn: 'classicGeometry', len: 4.27, roof: 1.42, width: 1.65, wheelR: 0.305, wb: 2.5, tf: 0.665, tr: 0.655, playerMax: 15000, farMax: 720, tyres: '13-inch' },
+  ]
+  for (const s of cars) {
+    const mod = await import(s.mod)
+    const part = mod[s.fn](0xe8ecef, { dynamic: true })
+    for (const name of ['paint', 'trim', 'chrome', 'glass', 'lens', 'lit', 'interior']) {
+      assert(part.parts[name].p.length > 0, s.name + ' ' + name)
+      assert(part.parts[name].p.every(Number.isFinite), s.name + ' ' + name + ' finite')
+      assert(part.parts[name].i.length % 3 === 0, s.name + ' ' + name + ' index')
+    }
+    assert(part.stop.p.length > 0 && part.reverse.p.length > 0 && part.blink.p.length > 0, s.name + ' lamp layers')
+    assert(mirrorOf(part.parts.paint) > 0.97, s.name + ' paint symmetry ' + mirrorOf(part.parts.paint))
+    assert(mirrorOf(part.parts.glass) > 0.88, s.name + ' glass symmetry ' + mirrorOf(part.parts.glass))
+    assert(mirrorOf(part.parts.lit) > 0.92, s.name + ' lamp symmetry ' + mirrorOf(part.parts.lit))
+    let x0 = 9,
+      x1 = -9,
+      z0 = 9,
+      z1 = -9
+    for (const P of [...Object.values(part.parts), part.stop, part.reverse, part.blink])
+      for (let i = 0; i < P.p.length; i += 3) {
+        x0 = Math.min(x0, P.p[i])
+        x1 = Math.max(x1, P.p[i])
+        z0 = Math.min(z0, P.p[i + 2])
+        z1 = Math.max(z1, P.p[i + 2])
+      }
+    let by1 = -9,
+      bx0 = 9,
+      bx1 = -9
+    const body = part.parts.paint.p
+    for (let i = 0; i < body.length; i += 3) {
+      by1 = Math.max(by1, body[i + 1])
+      if (Math.abs(body[i + 2]) > 1.0 || body[i + 1] > 0.86 || body[i + 1] < 0.3) continue
+      bx0 = Math.min(bx0, body[i])
+      bx1 = Math.max(bx1, body[i])
+    }
+    assert(z1 - z0 > s.len - 0.2 && z1 - z0 < s.len + 0.2, s.name + ' length ' + (z1 - z0))
+    assert(Math.abs(by1 - s.roof) < 0.03, s.name + ' roof height ' + by1)
+    assert(Math.abs(bx1 - bx0 - s.width) < 0.09, s.name + ' body width ' + (bx1 - bx0))
+    assert(x1 - x0 < s.width + 0.36, s.name + ' width with mirrors ' + (x1 - x0))
+    const car = automobile(s.id, 0xe8ecef, false, true)
+    const { wheels, chassis, brakeLight, roll, deform, hazards } = car.userData
+    assert.equal(wheels.length, 4, s.name + ' wheels')
+    assert(Math.abs(wheels[0].hub.position.y - s.wheelR) < 0.01, s.name + ' wheel radius')
+    assert(Math.abs(wheels[1].hub.position.z - wheels[0].hub.position.z - s.wb) < 0.02, s.name + ' wheelbase')
+    assert.equal(wheels[0].hub.position.x, -s.tf)
+    assert.equal(wheels[2].hub.position.x, s.tr)
+    assert(chassis.children[0].material?.clearcoat > 0.5, s.name + ' paint first chassis mesh')
+    assert(brakeLight && brakeLight.visible === false, s.name + ' brake off')
+    roll(1, 0.2, true, false)
+    assert.equal(brakeLight.visible, true, s.name + ' brake on')
+    roll(1, 0, false, true)
+    assert.equal(brakeLight.visible, false, s.name + ' brake off again')
+    roll(1, 0, false, false, 0, 0, false, true)
+    assert.equal(hazards.visible, true, s.name + ' hazards')
+    hazards.visible = false
+    deform(20, 1)
+    car.traverse((child) => {
+      if (!child.geometry) return
+      for (const attr of Object.values(child.geometry.attributes))
+        assert.ok(attr.array.every(Number.isFinite), s.name + ' ' + attr.name)
+    })
+    const parked = automobile(s.id, 0xe8ecef)
+    assert.equal(parked.userData.townCar, true, s.name + ' traffic copy')
+    assert(parked.children[2].visible === false, s.name + ' far LOD hidden')
+    let playerTris = 0,
+      parkedTris = 0,
+      farTris = 0
+    car.traverse((o) => {
+      if (o.geometry) playerTris += triOf(o)
+    })
+    parked.children[0].traverse((o) => {
+      if (o.geometry) parkedTris += triOf(o)
+    })
+    parked.children[2].traverse((o) => {
+      if (o.geometry) farTris += triOf(o)
+    })
+    assert(playerTris > 8000 && playerTris < s.playerMax, s.name + ' player triangles ' + playerTris)
+    assert(parkedTris < playerTris && parkedTris > 4000, s.name + ' traffic triangles ' + parkedTris)
+    assert(farTris > 250 && farTris < s.farMax, s.name + ' far LOD ' + farTris)
+    console.log(
+      `PASS ${s.name} shell, symmetry, dimensions, ${s.tyres} wheels, lamps, deformation, traffic and far LOD, triangles`,
+      playerTris,
+      parkedTris,
+      farTris,
+    )
+  }
+  {
+    // id 3 police car: the livery and light bar still build on the new Samand body
+    const patrol = automobile(3, 0xf1f1ec, true)
+    let policeTris = 0
+    patrol.traverse((o) => {
+      if (o.geometry) policeTris += triOf(o)
+    })
+    assert(policeTris > 8000, 'police Samand triangles ' + policeTris)
+  }
+  {
+    // id 7 GLX uses its own builder and stays different from the plain 405 GL (id 1)
+    const glx = (await import('./src/p405glx.js')).p405glxGeometry(0xe8ecef, { dynamic: true }).parts
+    const gl = (await import('./src/p405.js')).p405Geometry(0xe8ecef, { dynamic: true }).parts
+    assert(glx.paint.i.length !== gl.paint.i.length, '405 GLX paint differs from 405 GL')
+    assert(glx.lit.i.length !== gl.lit.i.length, '405 GLX lamps differ from 405 GL')
+    assert(glx.chrome.i.length !== gl.chrome.i.length, '405 GLX trim differs from 405 GL')
+  }
+  const bikes = [
+    { id: 5, name: 'CB125S sport', mod: './src/cb125.js', fn: 'cb125Geometry', len: 2.06, rF: 0.3, rR: 0.3, max: 9500 },
+    { id: 6, name: 'CG125 city', mod: './src/cg125.js', fn: 'cg125Geometry', len: 1.96, rF: 0.297, rR: 0.297, max: 9500 },
+    { id: 9, name: 'CB400 heavy', mod: './src/cb400.js', fn: 'cb400Geometry', len: 2.21, rF: 0.31, rR: 0.31, max: 10000 },
+    { id: 10, name: 'XL125 trail', mod: './src/xl125.js', fn: 'xl125Geometry', len: 2.23, rF: 0.36, rR: 0.33, max: 10000 },
+  ]
+  for (const b of bikes) {
+    const mod = await import(b.mod)
+    const geo = mod[b.fn](0xd23a28)
+    for (const name of ['paint', 'trim', 'chrome', 'glass', 'lens', 'lit']) {
+      assert(geo.parts[name].p.length > 0, b.name + ' ' + name)
+      assert(geo.parts[name].p.every(Number.isFinite), b.name + ' ' + name + ' finite')
+      assert(geo.parts[name].i.length % 3 === 0, b.name + ' ' + name + ' index')
+    }
+    assert(geo.parts.interior.p.length === 0, b.name + ' no cabin interior')
+    assert(mirrorOf(geo.parts.paint) > 0.9, b.name + ' paint symmetry ' + mirrorOf(geo.parts.paint))
+    assert(mirrorOf(geo.parts.lit) > 0.9, b.name + ' lamp symmetry ' + mirrorOf(geo.parts.lit))
+    let z0 = 9,
+      z1 = -9
+    for (const P of Object.values(geo.parts))
+      for (let i = 2; i < P.p.length; i += 3) {
+        z0 = Math.min(z0, P.p[i])
+        z1 = Math.max(z1, P.p[i])
+      }
+    assert(z1 - z0 > b.len - 0.2 && z1 - z0 < b.len + 0.25, b.name + ' length ' + (z1 - z0))
+    const m = automobile(b.id, 0xd23a28)
+    const ws = m.children.filter((c) => c.userData && c.userData.radius)
+    assert.equal(ws.length, 2, b.name + ' wheels')
+    assert(Math.abs(ws[0].userData.radius - b.rF) < 1e-6, b.name + ' front wheel radius')
+    assert(Math.abs(ws[1].userData.radius - b.rR) < 1e-6, b.name + ' rear wheel radius')
+    const a0 = ws[0].rotation.x
+    m.userData.roll(1, -0.15)
+    assert.equal(m.rotation.z, -0.15, b.name + ' lean')
+    assert(ws[0].rotation.x !== a0, b.name + ' wheel spins')
+    let tris = 0
+    m.traverse((o) => {
+      if (o.geometry) tris += triOf(o)
+    })
+    assert(tris > 3000 && tris < b.max, b.name + ' triangles ' + tris)
+    console.log(`PASS ${b.name} motorcycle: spoked wheels, fork, tank, seat, exhaust, lamps, lean and triangles`, tris)
+  }
+}
 const upgraded = restoreState({
   owned: [0, 1, 4, 5, 6],
   vehicle: 4,

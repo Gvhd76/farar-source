@@ -1,5 +1,32 @@
 # Vehicle visual overhaul — progress
 
+## Wave 2 — all remaining vehicles (branch `feat/vehicles-rebuild`, cut from `main` `c875333` = 1.21.0)
+
+Not merged, not published. All nine remaining models are rebuilt on a shared curved-shell kit: `src/shellkit.js` (cars: `Part`, 7 material meshes paint/trim/chrome/glass/lens/lit/interior, dynamic brake/reverse/hazard layers, traffic copy with static wheels, far LOD, baked shadow plane, per-model wheel builder) and `src/bikekit.js` (motorcycles: same `Part` and material set, spoked wheels with separate spinning hubs, spoked fork, tank, seat, engine, exhaust, lamps, shadow plane, `roll(distance, lean)`). Each model has its own builder file with its own geometry profiles, lamps, grille, wheels and dimensions. `src/models.js` only dispatches the ids; physics, collision sizes, prices, garage, saves (`farar1`, `farar1-backup`), room server, multiplayer, safe house and collision behaviour are untouched. The Samand police livery now sits on the new body side (`shape.bodyHalf`), light bar on the roof.
+
+| id | model | builder | refs | player tris | traffic tris | far LOD tris |
+| -- | ----- | ------- | ---- | ----------- | ------------ | ------------ |
+| 2 | Peugeot 206 (hatch) | `src/p206.js` | `refs/p206/NOTES.md` | 10 826 | 9 260 | 548 |
+| 3 | Samand (+ police) | `src/samand.js` | `refs/samand/NOTES.md` | 10 806 | 9 240 | 560 |
+| 4 | Zamyad / Nissan Junior pickup | `src/pickup.js` | `refs/pickup/NOTES.md` | 10 830 | 9 272 | 570 |
+| 7 | Peugeot 405 GLX | `src/p405glx.js` | `refs/p405glx/NOTES.md` | 10 862 | 9 296 | 572 |
+| 11 | Paykan Classic | `src/classic.js` | `refs/classic/NOTES.md` | 10 926 | 9 360 | 572 |
+| 5 | CB125S sport bike | `src/cb125.js` | `refs/cb125/NOTES.md` | 5 138 | — (always full mesh) | — |
+| 6 | CG125 city bike | `src/cg125.js` | `refs/cg125/NOTES.md` | 5 110 | — | — |
+| 9 | CB400 heavy bike | `src/cb400.js` | `refs/cb400/NOTES.md` | 5 324 | — | — |
+| 10 | XL125 trail bike | `src/xl125.js` | `refs/xl125/NOTES.md` | 5 014 | — | — |
+
+- **Peugeot 206 (id 2):** 3.835 x 1.652 x 1.428 m, wheelbase 2.442 m, 175/65 R14 (radius 0.29155 m), hub x ±0.7175 / ±0.715; hatchback body, plastic bumpers, fog lamps, black slat grille, swept tail lamps, steel wheels with dome hubcaps.
+- **Samand (id 3) + police:** 4.498 x 1.720 x 1.460 m, wheelbase 2.671 m, 185/65 R15 (radius 0.3105 m), hub x ±0.725 / ±0.720; chrome 2-bar grille, corner lamps, 5-spoke alloys. Police livery and roof light bar retained.
+- **Pickup (id 4, «وانت نیسان»):** built as the Iranian Zamyad Z24 / Nissan Junior single cab: 4.790 x 1.780 x 1.720 m, wheelbase 2.695 m, 185 R14 (radius 0.31 m), open bed with inner walls and tailgate handle, chrome-bar grille, chrome door handles.
+- **Motorcycles:** CG125-style commuter (id 6, round chrome lamp, rack, chrome mudguards), CB125S-style sport (id 5, fairing + screen, tail cowl), CB400-style inline four (id 9, four headers, stepped seat, twin shocks), XL125-style trail (id 10, 21/18-inch wheels, high front mudguard, high exhaust). All use spoked wheels; `seatRider` lift for id 10 changed from +0.13 to +0.03 because the bike body is no longer lifted as a whole (the bigger wheels lift it naturally).
+- **Paykan Classic (id 11):** 4.270 x 1.650 x 1.420 m, wheelbase 2.500 m, 175 R13 (radius 0.305 m), hub x ±0.665 / ±0.655; round lamps in chrome bezels, chrome 3-bar grille, chrome bumpers and handles, chrome-capped steel wheels.
+- **405 GLX (id 7):** same 405 shell dimensions (4.408 x 1.694 x 1.406 m, wheelbase 2.669 m, 185/65 R14) but its own wide 3-bar chrome grille with two dividers, slimmer lamps with chrome bezel and amber inner corner, 5-spoke alloys and chrome handles — checked to differ from the id 1 builder in paint, lamp and chrome triangle counts.
+- **Bug fixed on the way:** the kit's fuel filler door had inverted winding (invisible from outside); fixed before the renders.
+- **Renders:** `refs/renders/<model>-{rear-centre,front-34-left,front-34-right,front-straight,side,night-city-driving}.png`, produced by `refs/preview-shell.mjs` in the same angles as the Soren and 405 renders.
+- **Still needs the owner:** a real CB125S photo (Commons search found none) and an air-cooled XL125S / XL125 trail photo (only an XL125V Varadero was found); a real GLX front/wheel photo (Commons only has a plain 405 in Arak); more Samand and Paykan photos (one each). Also confirm the pickup body is the Zamyad / Nissan Junior (وانت نیسان) and whether the heavy bike should use cast alloys instead of spokes.
+- **Verification:** `npm test` exit 0 — 56 PASS, 0 FAIL, including a new check per model (shell, symmetry, dimensions, wheels, lamps, deformation, traffic copy, far LOD, triangle caps) plus police Samand and GLX-vs-GL difference checks; `npm run build` exit 0 (`public/app.js` 1.1 MB).
+
 Branch: `feat/vehicles-p405` (cut from `feat/vehicles-pride` head `0e0f5b7`). Soren work remains on `feat/vehicles-soren` and is approved on the preview. The Pride work is on `feat/vehicles-pride` and is approved on the preview too (commit `0e0f5b7`, preview workflow run `52652418583`, Pages deployment run `52652473774`). The 405 branch is not merged and not published. Version stays **1.20.1**; `main` untouched.
 
 ## Vehicle inventory (ids are frozen: saves, traffic, police and prices depend on them)
@@ -8,16 +35,16 @@ Branch: `feat/vehicles-p405` (cut from `feat/vehicles-pride` head `0e0f5b7`). So
 | -- | --- | ---- | ----------- | --------------- |
 | 0 | پراید ۱۳۱ | car | **`src/pride.js`** | **Pride 131 rebuild done, approved on preview** |
 | 1 | پژو ۴۰۵ | car | **`src/p405.js` (new, this branch)** | **405 GL rebuild done** |
-| 2 | پژو ۲۰۶ | car | `localCar` | not started |
-| 3 | سمند | car / police | `localCar` | not started |
-| 4 | پیکاپ | car | `localCar` (`pickup`) | not started |
-| 5 | موتور | bike | `motorcycle` | not started |
-| 6 | موتور | bike | `motorcycle` | not started |
-| 7 | پژو ۴۰۵ GLX | car | `localCar` (`glx`) | not started |
+| 2 | پژو ۲۰۶ | car | **`src/p206.js`** | **206 rebuild done (wave 2, not merged)** |
+| 3 | سمند | car / police | **`src/samand.js`** | **Samand + police rebuild done (wave 2, not merged)** |
+| 4 | وانت نیسان | car | **`src/pickup.js`** | **Zamyad / Nissan Junior pickup done (wave 2, not merged)** |
+| 5 | موتور | bike | **`src/cb125.js`** | **CB125S sport rebuild done (wave 2, not merged)** |
+| 6 | موتور | bike | **`src/cg125.js`** | **CG125 city rebuild done (wave 2, not merged)** |
+| 7 | پژو ۴۰۵ GLX | car | **`src/p405glx.js`** | **405 GLX rebuild done, differs from GL (wave 2, not merged)** |
 | 8 | سمند سورن | car | **`src/soren.js` (new, on `feat/vehicles-soren`)** | **Soren Plus done — approved to preview** |
-| 9 | موتور | bike | `motorcycle` | not started |
-| 10 | موتور | bike | `motorcycle` | not started |
-| 11 | پیکان کلاسیک | car | `src/peykan.js` (custom, previous work) | reference for this pass |
+| 9 | موتور | bike | **`src/cb400.js`** | **CB400 heavy rebuild done (wave 2, not merged)** |
+| 10 | موتور | bike | **`src/xl125.js`** | **XL125 trail rebuild done (wave 2, not merged)** |
+| 11 | پیکان کلاسیک | car | **`src/classic.js`** | **Paykan Classic rebuild done (wave 2, not merged)** |
 
 Physics, collision sizes (`sizes[8] = [1.84, 4.56]`, `sizes[0] = [1.63, 4.02]`, `sizes[1] = [1.8, 4.52]`), prices, the garage, saves (`farar1`, `farar1-backup`), multiplayer, safe house, car-vs-pedestrian and car-vs-armed-enemy collisions are unchanged. `src/soren.js`, `src/pride.js` and `src/p405.js` only replace the **visual** models for ids 8, 0 and 1. id 7 (405 GLX) still uses `localCar` and stays visually different.
 

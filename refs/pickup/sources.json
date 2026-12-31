@@ -1,0 +1,25 @@
+{
+  "query": "Nissan Junior pickup Zamyad",
+  "fetched": "2026-12-31",
+  "source": "Wikimedia Commons",
+  "files": [
+    {
+      "file": "refs/pickup/01-zamyad-blue.jpg",
+      "title": "File:Zamyad Blue.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Zamyad_Blue.jpg",
+      "licence": "CC BY-SA 4.0",
+      "artist": "Telluride749",
+      "width": 1200,
+      "height": 1200
+    },
+    {
+      "file": "refs/pickup/02-zamyad-z24-01-2023-06-30.jpg",
+      "title": "File:Zamyad Z24 01 2023-06-30.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Zamyad_Z24_01_2023-06-30.jpg",
+      "licence": "CC BY-SA 4.0",
+      "artist": "قندون",
+      "width": 1200,
+      "height": 800
+    }
+  ]
+}
